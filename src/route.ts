@@ -38,7 +38,7 @@ export type Route = (typeof ROUTES)[number]
 export type Biome = Exclude<Route, 'trip'>
 export const roadNames: Record<Route, string> = {
   trip: 'Road trip',
-  forest: 'Pine Pass',
+  forest: 'Pine Forest',
   canyon: 'Red Canyon',
   coast: 'Pacific Coast',
 }

@@ -177,7 +177,7 @@ export class Interface {
     <footer id="stamp"><time id="date"></time><span id="speed">0km/h</span><span id="gps"></span></footer>
     `
     el('menu').innerHTML = `
-      <header><div><div class="caption"><i></i> PINE PASS</div><h1>Drive paused</h1></div><button aria-label="Resume drive" data-action="Escape" class="close">${icon('close')}</button></header>
+      <header><div><div class="caption"><i></i> CHILLDRIVE</div><h1>Drive paused</h1></div><button aria-label="Resume drive" data-action="Escape" class="close">${icon('close')}</button></header>
       <div id="trip"></div>
       <div id="tabs">
         <button id="bindings" aria-pressed="true">${icon('keyboard')}Controls</button>
@@ -246,7 +246,10 @@ export class Interface {
     }
     let prefs: Record<string, number | boolean> = {}
     try {
-      prefs = JSON.parse(localStorage.getItem('pine.pass.settings') || '{}') ?? {}
+      prefs =
+        JSON.parse(
+          localStorage.getItem('chilldrive.settings') ?? localStorage.getItem('pine.pass.settings') ?? '{}',
+        ) ?? {}
     } catch {}
     if (!('bloom' in prefs) && prefs.filter === 78) delete prefs.filter
     const setting = (k: string, def: boolean | number, set: (v: any) => void) => {
@@ -305,7 +308,7 @@ export class Interface {
         vals[control.id] = control.type === 'checkbox' ? control.checked : Number(control.value)
     }
     try {
-      localStorage.setItem('pine.pass.settings', JSON.stringify(vals))
+      localStorage.setItem('chilldrive.settings', JSON.stringify(vals))
     } catch {}
   }
   private set touch(value: boolean) {

@@ -139,7 +139,7 @@ const atlas = await sharp({ create: { width: 1024, height: 1536, channels: 3, ba
 const gltf = {
   asset: {
     version: '2.0',
-    generator: 'Pine Pass',
+    generator: 'chilldrive',
     extras: {
       ...source.asset.extras,
       changes:

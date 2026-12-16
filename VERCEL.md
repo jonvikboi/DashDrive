@@ -1,4 +1,4 @@
-# Deploy Pine Pass to Vercel
+# Deploy chilldrive to Vercel
 
 The [chilldrive repository](https://github.com/jonvikboi/chilldrive) builds a static WebGL game and a 3D figure viewer. All runtime assets are in Git. The site needs no backend, API keys, database or environment variables.
 

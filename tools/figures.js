@@ -165,7 +165,7 @@ async function start() {
     $('counter').textContent = id === 'ghost' ? '01 / 02' : '02 / 02'
     $('credit').hidden = id !== 'deadpool'
     $('download').href = current.url
-    $('download').download = 'Pine Pass - ' + labels[id] + '.glb'
+    $('download').download = 'chilldrive - ' + labels[id] + '.glb'
     contact.scale.setScalar(id === 'ghost' ? 1 : 0.84)
     reset()
   }

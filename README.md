@@ -1,22 +1,41 @@
-# Pine Pass
+# chilldrive
 
-An endless dashcam drive through Pine Pass, Red Canyon and the Pacific Coast. You start in the left lane at midnight with the engine running, high beams on and wipers set to automatic.
+An endless browser driving simulator seen through a dashcam. Follow the glow of roadside reflectors through a midnight forest, overtake traffic in Red Canyon, or switch on cruise control and watch the waves along the Pacific Coast.
 
-[Deploy to Vercel](VERCEL.md) · [Run locally](#develop) · [Driving controls](#handling-and-drifting) · [Dashboard figures](#dashboard-figures)
+[Quick start](#quick-start) · [Controls](#handling-and-drifting) · [Dashboard figures](#dashboard-figures) · [Deploy to Vercel](VERCEL.md) · [Development](#develop)
 
-![Night drive through Pine Pass with twin brake-light reflections on wet asphalt](docs/pine-pass.jpg)
+![Night drive through Pine Forest with twin brake-light reflections on wet asphalt](docs/pine-forest.jpg)
 
 | Red Canyon | Pacific Coast |
 | --- | --- |
 | ![Passing a car in the canyon with Deadpool on the dashboard](docs/red-canyon.jpg) | ![Coastal road with Ghost on the dashboard](docs/pacific-coast.jpg) |
 
-## Play
+## Quick start
 
-Open the deployed site in a WebGL 2 browser with graphics acceleration enabled. To play from a clone, use Node.js 24 and run `npm ci` followed by `npm run dev`. Open the local address Vite prints.
+Use Node.js 24, npm and a browser with WebGL 2 and graphics acceleration enabled. The models, textures and fonts are included.
 
-For an offline copy, run `npm run portable` and open **portable/Pine Pass.html** in Chrome or Edge. This generated file includes the game, 3D models, sounds and fonts. No server or network is required to play it.
+```sh
+git clone https://github.com/jonvikboi/chilldrive.git
+cd chilldrive
+npm ci
+npm run dev
+```
 
-Press **W** to pull away and use **A** and **D** to steer. You control the wheel through every bend in manual mode. **C** turns on cruise control, which steers in the left lane and slows for bends. Cruise uses your current speed as its target, or 60 km/h if you start below 10 km/h. Steer, use either pedal, pull the handbrake or press **C** again to take over.
+Open the URL printed by Vite, usually [localhost on port 5173](http://127.0.0.1:5173/). The engine is running, the high beams are on and the wipers are automatic. Press **W** to drive or **C** to let cruise control take the first bend.
+
+| Try a drive | What to look for |
+| --- | --- |
+| [Forest in the rain](http://127.0.0.1:5173/?road=forest&sky=midnight&weather=rain&toy=ghost) | Brake lights stretch into two red reflections as traffic slows for a corner. |
+| [Canyon at midday](http://127.0.0.1:5173/?road=canyon&sky=midday&toy=deadpool) | Tap Deadpool to test his three springs, then try a high-speed pass. |
+| [Coast at sunset](http://127.0.0.1:5173/?road=coast&sky=sunset&toy=raccoon) | Follow the cliff road as the surf breaks below and traffic switches its lights on. |
+
+These links use the local development server. On a hosted copy, keep the query string and replace the address with your deployment URL.
+
+For an offline copy, run `npm run portable` and open **portable/chilldrive.html** in Chrome or Edge. This generated file includes the game, 3D models, sounds and fonts. No server or network is required to play it.
+
+## Driving
+
+Use **A** and **D** to steer, **S** to brake and **R** to recover. You control the wheel through every bend in manual mode. **C** turns on cruise control, which steers in the left lane and slows for bends. Cruise uses your current speed as its target, or 60 km/h if you start below 10 km/h. Steer, use either pedal, pull the handbrake or press **C** again to take over.
 
 You can press **C** while holding **W**, then release **W**. A fresh press of **W** returns control to you.
 
@@ -30,9 +49,14 @@ Press **Esc** for controls, trip information and settings. Try **Settings → We
 
 Press **G** to jump between drives, or open **Esc → Roads**. Picking a single landscape keeps you there indefinitely. Switching roads puts you in the left lane at the beginning of that road. Trip distance, the sky and weather are preserved. Cruise retains its speed setting and slows for the first bend if needed.
 
-With the development server running, start in daylight on [Red Canyon](http://127.0.0.1:5173/?road=canyon&sky=midday), the [Pacific Coast](http://127.0.0.1:5173/?road=coast&sky=midday) or [Pine Pass](http://127.0.0.1:5173/?road=forest&sky=midday). The plain URL opens Road trip.
+Combine launch options to share a drive. For example, `/?road=coast&sky=overcast&weather=storm` starts on the coast in a thunderstorm. Weather and daylight continue to change as you drive.
 
-Try [Pine Pass in the rain](http://127.0.0.1:5173/?road=forest&sky=midnight&weather=rain) for wet-road reflections. Add `weather=rain` or `weather=storm` to a game URL to open during a shower or thunderstorm. The weather still clears over time.
+| URL option | Values |
+| --- | --- |
+| `road` | `trip`, `forest`, `canyon`, `coast` |
+| `sky` | `midnight`, `midday`, `overcast`, `sunset` |
+| `weather` | `rain`, `storm` |
+| `toy` | `ghost`, `deadpool`, `raccoon`, `off` |
 
 ### Dashboard figures
 
@@ -44,13 +68,13 @@ Click or tap the figure in the car to give it a nudge. This works even when park
 
 Open [Deadpool in Red Canyon](http://127.0.0.1:5173/?road=canyon&sky=midday&toy=deadpool) or [Ghost on the coast](http://127.0.0.1:5173/?road=coast&sky=midday&toy=ghost) with the dev server running. You can add `toy=ghost`, `toy=deadpool`, `toy=raccoon` or `toy=off` to a launch URL. The normal URL uses the saved selection.
 
-Drag to rotate, scroll or pinch to zoom and tap the toy or press **Bobble** to test its springs. The arrow keys switch models and **R** resets the view. **Save GLB** exports the displayed figure. The GLBs have a four-second animation named **Bobble**. The driving game uses live physics. To make an offline viewer, run `npm run ghost` and open **portable/Pine Pass - Figures.html**.
+Drag to rotate, scroll or pinch to zoom and tap the toy or press **Bobble** to test its springs. The arrow keys switch models and **R** resets the view. **Save GLB** exports the displayed figure. The GLBs have a four-second animation named **Bobble**. The driving game uses live physics. To make an offline viewer, run `npm run ghost` and open **portable/chilldrive - Figures.html**.
 
 ### Handling and drifting
 
 **Arcade** is the default. It turns in faster, has more grip at speed and shifts more quickly. Pick **Esc → Settings → Handling → Classic** for the earlier steering and drift response. Both keep manual steering fully in your hands. **Steering response** changes how much the wheels turn for your input.
 
-Try the first left bend at Pine Pass at about 60 km/h. Steer with **A**, briefly tap **Space** and release it. Keep a little throttle and hold the turn to sustain the slide. Ease off the steering or briefly steer the other way to catch it. In Arcade, even a short tap gives the rear tyres time to break loose. In Classic, hold the handbrake for about a quarter second. At parking speed, in reverse or with the wheel straight the handbrake slows the car. Steering or pulling the handbrake disengages cruise.
+Try the first left bend at Pine Forest at about 60 km/h. Steer with **A**, briefly tap **Space** and release it. Keep a little throttle and hold the turn to sustain the slide. Ease off the steering or briefly steer the other way to catch it. In Arcade, even a short tap gives the rear tyres time to break loose. In Classic, hold the handbrake for about a quarter second. At parking speed, in reverse or with the wheel straight the handbrake slows the car. Steering or pulling the handbrake disengages cruise.
 
 | Keyboard | Standard gamepad | Action |
 | --- | --- | --- |
@@ -97,21 +121,22 @@ On a phone or tablet, use landscape orientation and the onscreen steering and pe
 
 ## Develop
 
-The source was built with Node.js 24 and npm. Run these commands in the project directory.
+After the [initial setup](#quick-start), check the production build from the repository root. The browser test starts a temporary server, drives the car and verifies both figure downloads in Chrome.
 
 ```sh
-npm ci
-npm run dev
+npm test
+npm run build
+npm run test:production
 ```
 
-Vite prints the local address. The default is [127.0.0.1 on port 5173](http://127.0.0.1:5173/). If Windows blocks npm.ps1, use npm.cmd.
+Use `npm.cmd` if Windows blocks `npm.ps1`. For hosting, [follow the Vercel guide](VERCEL.md). The static build serves the game at `/` and the model viewer at `/figures/` without a backend or API keys.
 
 | Command | Result |
 | --- | --- |
 | `npm run build` | Type-check and build a static site in `dist/` |
 | `npm run preview` | Serve the production build locally |
 | `npm run test:production` | Check the built game, viewer, local assets and both GLB downloads in Chrome after `npm run build` |
-| `npm run portable` | Generate the self-contained `portable/Pine Pass.html` |
+| `npm run portable` | Generate the self-contained `portable/chilldrive.html` |
 | `npm run ghost` | Regenerate the hosted Ghost GLB and both offline models and package the viewer using Chrome |
 | `npm run test:figures` | Test both figures, movement, rotation, mobile layouts and downloads offline after `npm run ghost` |
 | `npm test` | Run deterministic vehicle, lighting, route, weather and full-day drive checks |

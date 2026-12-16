@@ -31,7 +31,7 @@ try {
   await mkdir('portable', { recursive: true })
   await mkdir('public/models', { recursive: true })
   await writeFile('public/models/ghost.glb', data)
-  await writeFile('portable/Pine Pass - Ghost.glb', data)
+  await writeFile('portable/chilldrive - Ghost.glb', data)
   console.log('Ghost', data.length, 'bytes,', meta.materials.length, 'materials')
 } finally {
   await browser?.close()
@@ -54,7 +54,7 @@ if (!process.argv.includes('--model-only')) {
   assert.equal(chunks.length, 1)
   const js = chunks[0].code.replaceAll(/<\/script/gi, '<\\/script')
   const dp = await readFile('public/forest/deadpool.glb')
-  await writeFile('portable/Pine Pass - Deadpool.glb', dp)
+  await writeFile('portable/chilldrive - Deadpool.glb', dp)
   const deadpool = dp.toString('base64')
   const font = (
     await readFile('node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2')
@@ -84,6 +84,6 @@ if (!process.argv.includes('--model-only')) {
         '</script>',
     )
   assert.ok(html.includes('window.figures='))
-  await writeFile('portable/Pine Pass - Figures.html', html)
+  await writeFile('portable/chilldrive - Figures.html', html)
   console.log('Figure viewer', html.length, 'bytes')
 }

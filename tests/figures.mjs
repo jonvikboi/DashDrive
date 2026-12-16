@@ -19,7 +19,7 @@ try {
       errors.push(m.text().slice(0, 425))
   })
   p.on('pageerror', err => errors.push(err.message))
-  await p.goto(pathToFileURL(resolve('portable/Pine Pass - Figures.html')).href)
+  await p.goto(pathToFileURL(resolve('portable/chilldrive - Figures.html')).href)
   await p.waitForFunction(
     () =>
       document.getElementById('status').hidden ||

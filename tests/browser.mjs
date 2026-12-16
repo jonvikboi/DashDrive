@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url'
 import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
-const url = process.argv[2] || pathToFileURL(resolve('portable/Pine Pass.html')).href
+const url = process.argv[2] || pathToFileURL(resolve('portable/chilldrive.html')).href
 const browser = await chromium.launch({ headless: true, channel: process.env.BROWSER_CHANNEL || 'chrome' })
 const failures = []
 await mkdir('work/checks', { recursive: true })
