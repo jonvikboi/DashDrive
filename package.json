@@ -1,0 +1,49 @@
+{
+  "name": "pinepass",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "portable": "node tools/portable.mjs",
+    "assets": "python tools/fetch.py && node tools/prepare.mjs",
+    "preview": "vite preview --host 127.0.0.1",
+    "test": "tsx --test tests/*.test.ts",
+    "test:browser": "node tests/browser.mjs",
+    "test:production": "node tests/production.mjs",
+    "test:controls": "node tests/controls.mjs",
+    "test:camera": "node tests/camera.mjs",
+    "test:shadows": "node tests/shadows.mjs",
+    "test:optics": "node tests/optics.mjs",
+    "test:traffic": "node tests/traffic.mjs",
+    "test:figures": "node tests/figures.mjs",
+    "test:drive": "node tests/roadtrip.mjs",
+    "test:streaming": "node tests/streaming.mjs",
+    "test:biomes": "node tests/biomes.mjs",
+    "previews": "node tools/previews.mjs",
+    "ghost": "node tools/ghost.mjs",
+    "format": "prettier --write src tests tools/*.mjs vite.config.ts"
+  },
+  "dependencies": {
+    "@babylonjs/core": "^9.40.0",
+    "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource/share-tech-mono": "^5.3.1",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@dgreenheck/ez-tree": "^1.1.0",
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.187.0",
+    "meshoptimizer": "^1.3.0",
+    "playwright": "^1.66.0",
+    "prettier": "^3.10.3",
+    "sharp": "^0.35.6",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.3"
+  }
+}

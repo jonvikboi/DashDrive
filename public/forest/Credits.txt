@@ -1,0 +1,38 @@
+Pine Pass uses the following open assets.
+
+Deadpool Pinball Bobblehead by EBisLit, https://sketchfab.com/ebislit
+https://sketchfab.com/3d-models/deadpool-pinball-bobblehead-48a52b7f44f14adea8cc973a8a0e1830
+CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+Adapted from the supplied GLB. Grouped by connected parts, rigged the neck and both arms, added a preview animation, rescaled the geometry and packed the textures into an atlas.
+
+Daniel Greenheck's EZ-Tree (MIT), https://github.com/dgreenheck/ez-tree
+The custom tree models use modified pine, aspen and oak presets, with textures supplied by EZ-Tree. The birch bark source in the package is https://www.texturecan.com/details/221/.
+
+Poly Haven, CC0, https://polyhaven.com/license
+The glTF models below were reduced offline with meshoptimizer and packed into flora.glb alongside the trees.
+https://polyhaven.com/a/fern_02
+https://polyhaven.com/a/grass_medium_01
+https://polyhaven.com/a/shrub_02
+https://polyhaven.com/a/rock_moss_set_01
+https://polyhaven.com/a/namaqualand_cliff_01
+https://polyhaven.com/a/mountainside
+https://polyhaven.com/a/wild_rooibos_bush
+
+Scanned surfaces, bark and sky panoramas were converted to WebP for the browser.
+https://polyhaven.com/a/asphalt_02
+https://polyhaven.com/a/asphalt_04
+https://polyhaven.com/a/gravel_ground_01
+https://polyhaven.com/a/forest_ground_04
+https://polyhaven.com/a/dark_rock_02
+https://polyhaven.com/a/cliff_side
+https://polyhaven.com/a/rock_3
+https://polyhaven.com/a/dry_ground_rocks
+https://polyhaven.com/a/pine_bark
+https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
+https://polyhaven.com/a/qwantani_night_puresky
+https://polyhaven.com/a/qwantani_dusk_2_puresky
+
+Runtime renderer by Three.js (MIT), https://threejs.org/
+The bloom pipeline imports the highlight extraction, Gaussian blur and bloom merge shaders from Babylon.js (Apache-2.0), https://github.com/BabylonJS/Babylon.js. This project adapts include expansion and the highlight threshold in src/bloom.ts.
+Inter and Share Tech Mono are distributed under the SIL Open Font License 1.1.
+The respective licenses are included alongside this file and embedded in the portable edition.

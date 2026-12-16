@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#ecebe7">
+  <link rel="icon" type="image/svg+xml" href="/record.svg">
+  <title>Pine Pass · Dashboard figures</title>
+  <style>
+    @font-face{font-family:Inter;src:url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2');font-weight:100 900;font-display:swap}
+    :root{
+      font:500 14px Inter,Arial,sans-serif;
+      color:#1c1d1e; --s:clamp(20px,3.25vw,58px);
+      --accent:#bf4c24;
+      --ground:#e8e7e3;
+      --ink:#1c1d1e;
+    }
+    *{box-sizing:border-box}
+    html,body{margin:0;height:100%;overscroll-behavior:none}
+    body{overflow:hidden;background:radial-gradient(ellipse at 49% 36%,#fff 0%,#f6f6f3 38%,#e5e4e0 96%);user-select:none}
+    main{position:absolute;inset:0;isolation:isolate}
+    canvas{display:block;width:100%;height:100%;cursor:grab;outline:none;touch-action:none}
+    canvas:active{cursor:grabbing}
+    svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;width:19px;height:19px}
+    header,footer,nav,button,a,.switch,.buttons,.brand{display:flex;align-items:center}
+    header,footer{position:absolute;left:var(--s);right:var(--s);justify-content:space-between;pointer-events:none}
+    header{top:max(env(safe-area-inset-top),clamp(20px,4vh,47px))}
+    footer{bottom:max(env(safe-area-inset-bottom),clamp(20px,4.3vh,52px));align-items:flex-end}
+    button,a{font:inherit;background:none;cursor:pointer;color:inherit;border:0;justify-content:center;gap:9px;text-decoration:none;pointer-events:auto}
+    :is(a,button):focus-visible{outline:3px solid var(--accent);outline-offset:4px}
+    .brand{gap:11px}
+    .brand svg{width:46px;height:34px;color:var(--accent);fill:currentColor;stroke:none}
+    .brand b{display:block;font-size:18px;letter-spacing:-.06em;font-weight:870;font-style:italic;transform:skewX(-6deg);line-height:1.04}
+    .brand span{display:block;font-size:9px;margin-top:5px;letter-spacing:.155em;font-weight:670;text-transform:uppercase}
+    nav,.buttons{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap}
+    nav{padding:4px;background:#e1e0dbbb;border:1px solid #d6d5cf;border-radius:40px;backdrop-filter:blur(16px);pointer-events:auto}
+    nav button{font-size:14px;padding:11px 22px;font-weight:620;border-radius:28px;color:#646461;min-width:112px}
+    nav button[aria-pressed=true]{background:white;color:var(--ink);box-shadow:0 1px 3px #27241b2b}
+    nav button:hover{color:var(--ink)}
+    .swatch{border-radius:50%;width:10px;height:10px;box-shadow:inset 0 0 0 1px #0002;background:#424f66}
+    #deadpool .swatch{background:#bd3430}
+    #download,#reset{border-radius:40px;border:1px solid #2223;background:#fff4;transition:background .2s}
+    #download{font-weight:620;font-size:13px;min-height:43px;padding:0 17px;gap:10px}
+    #download:hover,#reset:hover{background:#fff}
+    #download svg{width:17px}
+    .buttons{gap:10px;bottom:1px}
+    #reset{width:49px;height:49px}
+    #bobble{height:49px;background:var(--ink);color:white;font-weight:640;padding:0 24px;border-radius:40px;box-shadow:0 4px 13px #18120114;transition:transform .16s,background .16s}
+    #bobble:hover{background:#363637;transform:translateY(-2px)}
+    #bobble:active{transform:scale(.96)}
+    #bobble svg{width:22px;height:22px}
+    h1{margin:9px 0 0;font-size:clamp(42px,5vw,87px);line-height:.93;font-weight:730;letter-spacing:-.07em}
+    .eyebrow{display:flex;align-items:center;gap:9px;font-size:11px;font-weight:640;letter-spacing:.12em}
+    .eyebrow i{display:inline-block;height:2px;width:26px;background:var(--accent)}
+    .hint{line-height:1.5;color:#595b59;text-align:right;font-size:12px;letter-spacing:-.01em}
+    .hint b{font-weight:670;color:#333534}
+    #credit{position:absolute;bottom:7px;text-align:center;width:100%;font-size:10.5px;color:#555753}
+    #credit a{display:inline;text-decoration:underline;text-underline-offset:2px}
+    #status{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:14px;max-width:30em;text-align:center}
+    [hidden]{display:none!important}
+    @media(max-width:900px){
+      .hint{display:none}
+      nav button{min-width:0;padding-inline:17px}
+    }
+    @media(max-width:700px){
+      header{top:max(env(safe-area-inset-top),16px)}
+      .brand svg{width:36px}
+      .brand b{font-size:16px}
+      .brand span{font-size:8px}
+      #download{font-size:12px;padding:0 13px;min-height:39px}
+      nav{top:55px}
+      nav button{font-size:14px;padding:10px 22px;min-width:114px}
+      footer{bottom:max(env(safe-area-inset-bottom),42px);align-items:center;gap:8px}
+      .buttons{position:static;transform:none;gap:6px}
+      #reset,#bobble{height:43px}
+      #reset{width:43px}
+      #bobble{padding:0 16px;font-size:13px}
+      h1{font-size:clamp(24px,7.8vw,42px);margin-top:8px}
+      .eyebrow{font-size:9px;gap:5px}
+      .eyebrow i{width:18px}
+      #credit{bottom:7px;padding:0 12px;font-size:10px;line-height:1.4}
+    }
+    @media(max-height:565px) and (orientation:landscape){
+      header{top:12px}
+      .brand span,.hint,#download span,#bobble span{display:none}
+      .brand{gap:6px}
+      .brand b{font-size:15px}
+      .brand svg{width:31px}
+      nav{position:static;transform:none}
+      nav button{padding:8px 14px;min-width:0;font-size:12px}
+      #download{width:39px;height:39px;min-height:0;padding:0}
+      footer{bottom:22px}
+      h1{font-size:30px}
+      .buttons{left:auto;right:0;transform:none}
+      #reset,#bobble{width:42px;height:42px;padding:0}
+      #credit{bottom:4px;font-size:9px}
+    }
+  </style>
+</head>
+<body>
+<main>
+  <canvas id="display" aria-label="Interactive 3D bobblehead. Drag to rotate, scroll to zoom, or click the head to make it move."></canvas>
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 50 36" aria-hidden="true"><path d="M0 31 15 9h7L7 31Zm11 0L28 5h7L18 31Zm11 0L36 10l14 21h-8l-6-10-6 10Z"/></svg>
+      <div><b>PINE PASS</b><span>Dashboard figures</span></div>
+    </div>
+    <nav aria-label="Choose a figure">
+      <button id="ghost" aria-pressed="true"><i class="swatch"></i>Ghost</button>
+      <button id="deadpool" aria-pressed="false"><i class="swatch"></i>Deadpool</button>
+    </nav>
+    <a id="download" aria-label="Save GLB" title="Save the animated GLB" download>
+      <svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
+      <span>Save GLB</span>
+    </a>
+  </header>
+  <footer>
+    <div aria-live="polite">
+      <div class="eyebrow"><i></i><span id="counter">01 / 02</span></div>
+      <h1>Ghost</h1>
+    </div>
+    <div class="buttons">
+      <button id="bobble" aria-label="Bobble" title="Tap the spring (Space)">
+        <svg viewBox="0 0 24 24"><path d="M5 10a7 7 0 0 1 14 0c0 3-3 4-7 4s-7-1-7-4ZM9 18l6-2m-5 5 5-2M1 8q.5-3 3-5m19 5q-.5-3-3-5"/></svg>
+        <span>Bobble</span>
+      </button>
+      <button id="reset" title="Reset view (R)" aria-label="Reset view">
+        <svg viewBox="0 0 24 24"><path d="M3.8 5v6h6M4 11a8.2 8.2 0 1 1 1 6"/></svg>
+      </button>
+    </div>
+    <div class="hint"><b>Drag</b> to turn &nbsp; · &nbsp; <b>Scroll</b> to zoom<br>Tap the head to try the spring</div>
+  </footer>
+  <div id="credit" hidden><a href="https://sketchfab.com/3d-models/deadpool-pinball-bobblehead-48a52b7f44f14adea8cc973a8a0e1830" target="_blank" rel="noopener">Deadpool Pinball Bobblehead</a> by EBisLit · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · Adapted rig and textures</div>
+  <div id="status" role="status">Loading figures…</div>
+</main>
+<script type="module" src="../tools/figures.js"></script>
+</body>
+</html>
