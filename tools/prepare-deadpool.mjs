@@ -139,7 +139,7 @@ const atlas = await sharp({ create: { width: 1024, height: 1536, channels: 3, ba
 const gltf = {
   asset: {
     version: '2.0',
-    generator: 'chilldrive',
+    generator: 'DashDrive',
     extras: {
       ...source.asset.extras,
       changes:

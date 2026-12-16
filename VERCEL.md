@@ -1,12 +1,12 @@
-# Deploy chilldrive to Vercel
+# Deploy DashDrive to Vercel
 
-The [chilldrive repository](https://github.com/jonvikboi/chilldrive) builds a static WebGL game and a 3D figure viewer. All runtime assets are in Git. The site needs no backend, API keys, database or environment variables.
+The [DashDrive repository](https://github.com/jonvikboi/DashDrive) builds a static WebGL game and a 3D figure viewer. All runtime assets are in Git. The site needs no backend, API keys, database or environment variables.
 
 ## First deployment
 
 1. Open [New Project on Vercel](https://vercel.com/new) and sign in with GitHub. Select the Vercel account or team that should own the site.
-2. Under **Import Git Repository**, choose **jonvikboi/chilldrive** and click **Import**. If the repo is missing, use the GitHub access settings on that page to grant Vercel access to `chilldrive`, then return to the import list.
-3. Choose a project name such as `chilldrive`. Use the repository root and the **Vite** preset. Leave the build overrides alone. [vercel.json](vercel.json) and [package.json](package.json) supply the settings below.
+2. Under **Import Git Repository**, choose **jonvikboi/DashDrive** and click **Import**. If the repo is missing, use the GitHub access settings on that page to grant Vercel access to `DashDrive`, then return to the import list.
+3. Choose a project name such as `dashdrive`. Use the repository root and the **Vite** preset. Leave the build overrides alone. [vercel.json](vercel.json) and [package.json](package.json) supply the settings below.
 4. Click **Deploy**. Once the deployment is ready, click **Visit** and copy the production URL Vercel assigns.
 
 | Setting | Value |

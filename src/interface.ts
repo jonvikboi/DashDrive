@@ -177,7 +177,7 @@ export class Interface {
     <footer id="stamp"><time id="date"></time><span id="speed">0km/h</span><span id="gps"></span></footer>
     `
     el('menu').innerHTML = `
-      <header><div><div class="caption"><i></i> CHILLDRIVE</div><h1>Drive paused</h1></div><button aria-label="Resume drive" data-action="Escape" class="close">${icon('close')}</button></header>
+      <header><div><div class="caption"><i></i> DashDrive</div><h1>Drive paused</h1></div><button aria-label="Resume drive" data-action="Escape" class="close">${icon('close')}</button></header>
       <div id="trip"></div>
       <div id="tabs">
         <button id="bindings" aria-pressed="true">${icon('keyboard')}Controls</button>
@@ -248,7 +248,10 @@ export class Interface {
     try {
       prefs =
         JSON.parse(
-          localStorage.getItem('chilldrive.settings') ?? localStorage.getItem('pine.pass.settings') ?? '{}',
+          localStorage.getItem('dashdrive.settings') ??
+            localStorage.getItem('chilldrive.settings') ??
+            localStorage.getItem('pine.pass.settings') ??
+            '{}',
         ) ?? {}
     } catch {}
     if (!('bloom' in prefs) && prefs.filter === 78) delete prefs.filter
@@ -308,7 +311,7 @@ export class Interface {
         vals[control.id] = control.type === 'checkbox' ? control.checked : Number(control.value)
     }
     try {
-      localStorage.setItem('chilldrive.settings', JSON.stringify(vals))
+      localStorage.setItem('dashdrive.settings', JSON.stringify(vals))
     } catch {}
   }
   private set touch(value: boolean) {

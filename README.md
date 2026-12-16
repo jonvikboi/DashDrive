@@ -1,4 +1,4 @@
-# chilldrive
+# DashDrive
 
 An endless browser driving simulator seen through a dashcam. Follow the glow of roadside reflectors through a midnight forest, overtake traffic in Red Canyon, or switch on cruise control and watch the waves along the Pacific Coast.
 
@@ -15,8 +15,8 @@ An endless browser driving simulator seen through a dashcam. Follow the glow of 
 Use Node.js 24, npm and a browser with WebGL 2 and graphics acceleration enabled. The models, textures and fonts are included.
 
 ```sh
-git clone https://github.com/jonvikboi/chilldrive.git
-cd chilldrive
+git clone https://github.com/jonvikboi/DashDrive.git
+cd DashDrive
 npm ci
 npm run dev
 ```
@@ -31,7 +31,7 @@ Open the URL printed by Vite, usually [localhost on port 5173](http://127.0.0.1:
 
 These links use the local development server. On a hosted copy, keep the query string and replace the address with your deployment URL.
 
-For an offline copy, run `npm run portable` and open **portable/chilldrive.html** in Chrome or Edge. This generated file includes the game, 3D models, sounds and fonts. No server or network is required to play it.
+For an offline copy, run `npm run portable` and open **portable/DashDrive.html** in Chrome or Edge. This generated file includes the game, 3D models, sounds and fonts. No server or network is required to play it.
 
 ## Driving
 
@@ -68,7 +68,7 @@ Click or tap the figure in the car to give it a nudge. This works even when park
 
 Open [Deadpool in Red Canyon](http://127.0.0.1:5173/?road=canyon&sky=midday&toy=deadpool) or [Ghost on the coast](http://127.0.0.1:5173/?road=coast&sky=midday&toy=ghost) with the dev server running. You can add `toy=ghost`, `toy=deadpool`, `toy=raccoon` or `toy=off` to a launch URL. The normal URL uses the saved selection.
 
-Drag to rotate, scroll or pinch to zoom and tap the toy or press **Bobble** to test its springs. The arrow keys switch models and **R** resets the view. **Save GLB** exports the displayed figure. The GLBs have a four-second animation named **Bobble**. The driving game uses live physics. To make an offline viewer, run `npm run ghost` and open **portable/chilldrive - Figures.html**.
+Drag to rotate, scroll or pinch to zoom and tap the toy or press **Bobble** to test its springs. The arrow keys switch models and **R** resets the view. **Save GLB** exports the displayed figure. The GLBs have a four-second animation named **Bobble**. The driving game uses live physics. To make an offline viewer, run `npm run ghost` and open **portable/DashDrive - Figures.html**.
 
 ### Handling and drifting
 
@@ -136,7 +136,7 @@ Use `npm.cmd` if Windows blocks `npm.ps1`. For hosting, [follow the Vercel guide
 | `npm run build` | Type-check and build a static site in `dist/` |
 | `npm run preview` | Serve the production build locally |
 | `npm run test:production` | Check the built game, viewer, local assets and both GLB downloads in Chrome after `npm run build` |
-| `npm run portable` | Generate the self-contained `portable/chilldrive.html` |
+| `npm run portable` | Generate the self-contained `portable/DashDrive.html` |
 | `npm run ghost` | Regenerate the hosted Ghost GLB and both offline models and package the viewer using Chrome |
 | `npm run test:figures` | Test both figures, movement, rotation, mobile layouts and downloads offline after `npm run ghost` |
 | `npm test` | Run deterministic vehicle, lighting, route, weather and full-day drive checks |

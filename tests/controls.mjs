@@ -17,7 +17,7 @@ try {
     window.pad = pad
     Object.defineProperty(navigator, 'getGamepads', { value: () => [pad, null, null, null] })
   })
-  await p.goto(pathToFileURL(resolve('portable/chilldrive.html')).href)
+  await p.goto(pathToFileURL(resolve('portable/DashDrive.html')).href)
   await p.locator('#loading.done').waitFor({ state: 'attached' })
   await p.mouse.click(400, 270)
   const press = async (k, val) =>
@@ -90,7 +90,7 @@ try {
   await p.close()
   const mobile = await b.newPage({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
   mobile.on('pageerror', e => errors.push(e.message))
-  await mobile.goto(pathToFileURL(resolve('portable/chilldrive.html')).href)
+  await mobile.goto(pathToFileURL(resolve('portable/DashDrive.html')).href)
   await mobile.locator('#loading.done').waitFor({ state: 'attached' })
   await mobile.tap('.accessories [data-action="KeyV"]')
   await mobile.tap('.policeToggle')

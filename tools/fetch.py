@@ -8,7 +8,7 @@ import truststore
 truststore.inject_into_ssl()
 work = Path('work')
 work.mkdir(exist_ok=True)
-headers = {"User-Agent": "chilldrive/1.0 (local game asset preparation)"}
+headers = {"User-Agent": "DashDrive/1.0 (local game asset preparation)"}
 
 def get_json(name):
     dest = work / (name + '.json')
