@@ -16,15 +16,81 @@ class Motor extends AudioWorkletProcessor {
       reply: 0,
       siren: 0,
       wipe: 0,
-      pass: 0,
-      pan: 0,
+      traffic: [],
     }
     this.port.onmessage = e => (this.p = e.data)
     this.phase = this.whine = this.squeal = this.exhaust = this.firing = this.reply = 0
     this.wail = this.sweep = this.siren = 0
     this.gas = this.rpm = this.velocity = this.horn = this.skid = this.idle = 0
-    this.low = this.band = this.rumble = this.high = 0
+    this.low = this.band = this.rumble = this.high = this.staticMix = 0
     this.surf = this.undertow = this.foam = 0
+    // Two different propagation delays through the exhaust and bulkhead.
+    this.pipe = new Float32Array(Math.round(0.00438 * sampleRate))
+    this.cabin = new Float32Array(Math.round(0.00791 * sampleRate))
+    this.outlet = this.reflection = this.lowPass = this.overrun = 0
+    this.voices = Array.from({ length: 6 }, () => ({
+      phase: 0,
+      hornPhase: 0,
+      air: 0,
+      power: 0,
+      horn: 0,
+      pan: 0,
+      tone: 80,
+      hz: 400,
+      low: 0,
+      band: 0,
+    }))
+  }
+  passing(l, r, step) {
+    const cars = this.p.traffic
+    for (let j = 0; j < this.voices.length; j++) {
+      const car = cars?.[j],
+        v = this.voices[j]
+      if (!car && v.air + v.power + v.horn < 0.0001) continue
+      const low = car?.diesel
+      const tone = car?.tone ?? v.tone,
+        hz = car?.hz ?? v.hz
+      const air = car?.air ?? 0,
+        power = car?.power ?? 0,
+        horn = car?.horn ?? 0,
+        pan = car?.pan ?? v.pan
+      if (air + power + horn + v.air + v.power + v.horn < 0.00015) continue
+      // Track each engine independently of our tachometer. Smooth position,
+      // throttle and the horn contact between messages from the render loop.
+      for (let i = 0; i < l.length; i++) {
+        v.pan += 0.003 * (pan - v.pan)
+        v.tone += 0.002 * (tone - v.tone)
+        v.hz += 0.004 * (hz - v.hz)
+        v.power += 0.0018 * (power - v.power)
+        v.air += 0.0019 * (air - v.air)
+        v.horn += (horn > v.horn ? 0.004 : 0.0013) * (horn - v.horn)
+        const noise = Math.random() * 2 - 1
+        v.low += 0.029 * (noise - v.low)
+        v.band += 0.29 * (noise - v.band)
+        v.phase += step * v.tone * (1 + 0.015 * v.low)
+        const a = v.phase
+        const knock = Math.sin(a) + 0.44 * Math.sin(a * 2 + 0.38) + 0.27 * Math.sin(a * 3)
+        const rumble =
+          (knock * (low ? 0.71 : 0.52) + Math.sin(a * 0.5) * (low ? 0.39 : 0.16) + v.band * 0.32) * v.power
+        let signal = 0
+        if (v.horn > 0.0001) {
+          v.hornPhase += step * v.hz * (1 + v.low * 0.014)
+          const h = v.hornPhase
+          // A pair of mismatched diaphragms and the rasp at the start of a honk.
+          signal =
+            v.horn *
+            (0.344 * Math.sin(h) +
+              0.285 * Math.sin(h * 1.254) +
+              0.106 * Math.sin(h * 2 + 0.8) +
+              0.089 * Math.sin(h * 2.508) +
+              0.059 * Math.sin(h * 3) +
+              v.band * 0.061)
+        }
+        const sound = rumble + signal + v.air * (v.low * 0.91 + v.band * 0.315)
+        l[i] += sound * (0.94 - 0.46 * v.pan)
+        r[i] += sound * (0.94 + 0.46 * v.pan)
+      }
+    }
   }
   process(_, outputs) {
     const [l, r] = outputs[0],
@@ -52,27 +118,47 @@ class Motor extends AudioWorkletProcessor {
       this.horn += (p.horn - this.horn) * 0.003
       this.reply += (p.reply - this.reply) * 0.0026
       this.siren += (p.siren - this.siren) * 0.00054
-      const rpm = this.rpm * (1 + 0.052 * this.low + 0.01 * Math.sin(14 * t))
+      const rpm = this.rpm * (1 + 0.014 * this.low + (0.013 - 0.011 * this.gas) * Math.sin(14 * t))
       const vel = this.velocity / 60
       this.phase += (rpm / 120) * step
       const x = this.phase
-      // A pair of offset cylinder banks with eight unevenly-amplified pulses.
-      const fundamental = Math.sin(8 * x + 0.16 * Math.sin(x) + 0.08 * Math.sin(3 * x))
-      const burble =
-        0.38 * Math.sin(4 * x) + 0.26 * Math.sin(3 * x) + 0.19 * Math.sin(5 * x) + 0.16 * Math.sin(11 * x)
-      const harmonics =
-        0.57 * Math.sin(x * 16 + 0.23) + 0.33 * Math.sin(x * 24 + 0.6) + 0.15 * Math.sin(x * 32)
-      this.firing += 0.18 * (fundamental + burble + harmonics * (0.42 + this.gas * 0.48) - this.firing)
-      const raw = this.firing * (1.08 + this.gas * 1.86) + this.band * (0.43 + this.gas * 0.8)
-      const pulses = raw / (1 + 0.76 * Math.abs(raw))
-      this.exhaust += 0.088 * (pulses - this.exhaust)
+      // Cross-plane V8. Uneven bank firing, induction harmonics and a short
+      // reflected pressure pulse give the exhaust body as the throttle opens.
+      const firing = Math.sin(8 * x + 0.105 * Math.sin(x) + 0.044 * Math.sin(3 * x))
+      const bank =
+        0.49 * Math.sin(4 * x) +
+        0.38 * Math.sin(3 * x + 0.17) +
+        0.26 * Math.sin(5 * x) +
+        0.18 * Math.sin(7 * x)
+      const induction =
+        0.43 * Math.sin(16 * x + 0.31) + 0.24 * Math.sin(24 * x + 0.75) + 0.139 * Math.sin(32 * x)
       const idle = Math.min(1, rpm / 640)
-      this.whine += step * (166 + rpm * 0.212 + vel * 313)
+      const load = this.gas
+      const valve =
+        (0.57 + 0.31 * load) * firing + bank * (0.65 + 0.26 * load) + induction * (0.14 + 0.68 * load)
+      this.overrun += 0.00026 * (load - this.overrun)
+      const lift = Math.max(0, this.overrun - load) * Math.min(1, rpm / 3400)
+      const flow = this.band * (0.18 + load * 0.32 + lift * 1.18) * (0.69 + 0.32 * firing)
+      const fire = (valve + flow) * (0.98 + load * 1.59)
+      this.firing += 0.235 * (fire - this.firing)
+      const reflected = this.pipe[this.outlet],
+        pressure = this.firing + 0.47 * reflected
+      const pulses = pressure / (1 + 0.69 * Math.abs(pressure))
+      this.pipe[this.outlet] = pulses
+      this.outlet = (this.outlet + 1) % this.pipe.length
+      this.exhaust += (0.065 + 0.054 * load) * (pulses - this.exhaust)
+      this.lowPass += 0.027 * (this.exhaust - this.lowPass)
+      const wall = this.cabin[this.reflection]
+      this.cabin[this.reflection] = this.exhaust + 0.28 * wall
+      this.reflection = (this.reflection + 1) % this.cabin.length
+      const block = 0.415 * this.exhaust + 0.114 * wall + 0.184 * this.lowPass + 0.079 * pulses
+      this.whine += step * (148 + rpm * 0.204 + vel * 307)
       const motor =
-        (this.exhaust * 0.58 + pulses * 0.097 + Math.sin(this.whine) * this.gas * 0.019) *
-        idle *
-        (0.47 + this.gas * 0.75 + rpm * 0.000038)
-      const road = (this.rumble * 1.29 + this.low * 0.68 + this.band * 0.178) * vel
+        (block * (0.54 + 0.61 * load + rpm * 0.000033) +
+          0.018 * Math.sin(this.whine) * load +
+          lift * bank * 0.086) *
+        idle
+      const road = (this.rumble * 1.19 + this.low * 0.71 + this.band * (0.156 + 0.155 * p.rain)) * vel
       const wind = (this.low * 0.86 + this.band * 0.12) * vel * vel
       const rain = (this.band * 0.25 + white * 0.05 + this.low * 0.43) * p.rain
       const bumps = (p.bumps * vel + p.impact) * (this.low * 1.4 + this.rumble * 2.3 + this.band * 0.24)
@@ -80,9 +166,14 @@ class Motor extends AudioWorkletProcessor {
       const slide =
         this.skid * ((0.053 - 0.022 * p.rain) * Math.sin(this.squeal) + 0.25 * this.band + 0.28 * this.low)
       const horn =
-        this.horn * (0.136 * Math.sin(t * 2539) + 0.151 * Math.sin(t * 3154) + 0.078 * Math.sin(t * 5078))
-      const mechanical = p.starter * (0.13 * Math.sin(x * 74) + this.low * 0.67) + p.wipe * this.low * 0.29
-      const passing = p.pass * (this.low * 1.24 + this.band * 0.32 + 0.126 * Math.sin(x * 3))
+        this.horn *
+        (0.137 * Math.sin(t * 2539) +
+          0.148 * Math.sin(t * 3154) +
+          0.064 * Math.sin(t * 5078) +
+          0.052 * Math.sin(t * 6308) +
+          0.037 * Math.sin(t * 7617) +
+          0.043 * this.band)
+      const mechanical = p.starter * (0.097 * Math.sin(x * 74) + this.low * 0.67) + p.wipe * this.low * 0.29
       let warning = 0
       if (this.siren > 0.0001) {
         this.sweep += step * 0.39
@@ -90,7 +181,7 @@ class Motor extends AudioWorkletProcessor {
         warning = this.siren * (0.1 * Math.sin(this.wail) + 0.022 * Math.sin(this.wail * 3))
       } else this.sweep = 0
       const mix = motor + road + wind + rain + bumps + slide + horn + mechanical + warning
-      const space = this.high * (0.027 * vel + 0.065 * p.rain + 0.027 * p.pass)
+      const space = this.high * (0.027 * vel + 0.065 * p.rain)
       const echo =
         this.reply > 0.0001
           ? this.reply *
@@ -104,8 +195,20 @@ class Motor extends AudioWorkletProcessor {
         this.surf *
         ((this.undertow * 0.36 + this.rumble * 0.27) * (0.41 + 0.78 * swell) +
           (0.017 + 0.108 * swell * swell) * (this.foam + 0.39 * this.band))
-      l[i] = mix + space + passing * (0.92 - 0.44 * p.pan) + echo + waves
-      r[i] = mix - space + passing * (0.92 + 0.38 * p.pan) + echo * 0.68 + waves * 0.54
+      l[i] = mix + space + echo + waves
+      r[i] = mix - space + echo * 0.68 + waves * 0.54
+    }
+    this.passing(l, r, step)
+    // Brief, level-limited tuner hiss with a short ramp to avoid a click.
+    const dropout = this.p.signalLost ? 1 : 0
+    if (dropout || this.staticMix > 0.0001) {
+      for (let i = 0; i < l.length; i++) {
+        this.staticMix += (dropout - this.staticMix) * (dropout ? 0.008 : 0.0028)
+        const hiss = 0.073 * (Math.random() * 2 - 1)
+        const gain = 1 - 0.82 * this.staticMix
+        l[i] = l[i] * gain + this.staticMix * hiss
+        r[i] = r[i] * gain + this.staticMix * (0.81 * hiss + 0.024 * (Math.random() * 2 - 1))
+      }
     }
     return true
   }

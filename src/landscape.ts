@@ -13,6 +13,8 @@ import {
 } from './route'
 import { Grid, type Tile } from './surface'
 import { stacks } from './shore'
+import { garden } from './plots'
+import { SHIPPING } from './navigation'
 // Wide valleys and long sea views need the horizon well beyond the streamed
 // cars and vegetation. Each block has one index range for the road surface
 // beyond the close mesh, a matching strip of terrain, and the outlying rock.
@@ -139,7 +141,9 @@ function ridge(
     edge = Math.min(edge, side * points[i])
   }
   let offset = 0
-  for (let v = near - 8; v <= far + 8; v += 8) offset = Math.max(offset, side * road(v, route).x + 18 - edge)
+  const setback = isMesa || side > 0 ? 32 : 18
+  for (let v = near - 8; v <= far + 8; v += 8)
+    offset = Math.max(offset, side * road(v, route).x + setback - edge)
   if (offset > 0) for (let i = first * 3; i < points.length; i += 3) points[i] += side * offset
 }
 function relief(base: number, route: Route) {
@@ -243,7 +247,7 @@ function relief(base: number, route: Route) {
         base,
         route,
         951 + seed * 17 + i,
-        x + i * 39 + rand() * 40,
+        Math.min(-SHIPPING - 101, x + i * 39 + rand() * 40),
         s + i * 64 - 142,
         84 + rand() * 48,
         81 + rand() * 103,
@@ -270,7 +274,9 @@ export function landscape(base: number, route: Route): Tile {
     if (i) lane.row(3)
     for (const d of verge) {
       const y = ground(s, d, route)
-      earth.v(landPoint(r, d, y), d, i + (base % 32768), r.region.canyon, r.region.coast)
+      const { p, lawn } = garden(r, d, y)
+      earth.v(p, d, i + (base % 32768), r.region.canyon, r.region.coast)
+      earth.colors[earth.colors.length - 1] = 1 - lawn
     }
     if (i) earth.row(verge.length)
   }

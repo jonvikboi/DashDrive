@@ -30,6 +30,11 @@ try {
   assert.equal(await page.inputValue('#handling'), '1')
   assert.equal(await page.inputValue('#cameraLook'), '78')
   assert.equal(await page.inputValue('#filter'), '23')
+  assert.equal(await page.inputValue('#motionBlur'), '45')
+  await page.click('#shake')
+  assert.equal(await page.isDisabled('#motionBlur'), true)
+  await page.click('#shake')
+  assert.equal(await page.isEnabled('#motionBlur'), true)
   for (const [width, height] of [
     [1280, 720],
     [390, 844],
@@ -53,11 +58,14 @@ try {
   await page.selectOption('#handling', '0')
   await page.locator('#cameraLook').press('Home')
   await page.locator('#filter').press('End')
+  await page.locator('#motionBlur').press('Home')
   await page.reload()
   await ready()
   assert.deepEqual(await page.evaluate(() => [sim.arcade, view.cameraLook, view.filter]), [false, 0, 1])
   const result = await page.evaluate(async () => {
     controls.paused = true
+    if (view.motionBlur !== 0) throw new Error('Motion blur preference did not persist')
+    view.motionBlur = 0.45
     const { road } = await import('/src/route.ts')
     sim.s = 45
     sim.frame = road(sim.s, sim.route)
@@ -145,6 +153,11 @@ try {
       const b = frame(72)
       const c = frame(130)
       const d = frame(235, 'speed-' + quality)
+      view.motionBlur = 1
+      const max = frame(235)
+      view.motionBlur = 0
+      const zero = frame(235)
+      view.motionBlur = 0.45
       const off = frame(235, null, 0.78, 0, false)
       const side = r => sample(r, a, 0, 0.42, 0.21, 0.8)
       tests.push({
@@ -157,6 +170,8 @@ try {
         centre: sample(d, a, 0.43, 0.4, 0.57, 0.58).delta,
         hood: sample(d, a, 0.03, 0.88, 0.97, 0.99).delta,
         off: side(off).delta,
+        max: side(max).delta,
+        zero: side(zero).delta,
       })
     }
     return { shots, cleanColor, lens, noise, zoom, newZoom, tests, focus }
@@ -179,6 +194,7 @@ try {
     assert.ok(test.fast > 0.5 && test.blur < test.original, 'nearby texture should streak')
     assert.ok(test.centre < test.fast * 0.22, 'vanishing point remains clear')
     assert.ok(test.hood < 0.08, 'dashboard stays fixed')
+    assert.ok(test.max > test.fast && test.zero < 0.05, 'slider range')
   }
   const adaptive = await page.evaluate(() => {
     view.frames = view.slowFrames = view.duration = view.fastSamples = 0

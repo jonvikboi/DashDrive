@@ -1,10 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Oncoming } from '../src/oncoming'
+import { separation } from '../src/fleet'
 import { Outbound } from '../src/outbound'
 import { hornSign, roadsideSign, oddSignCount } from '../src/signs'
 import { wheelInput } from './wheel.mjs'
-import { DAY_SECONDS, Encounters, idle, Simulation } from '../src/sim'
+import { DAY_SECONDS, Encounters, idle, OUTER_VERGE, Simulation } from '../src/sim'
 import { gps, LANE, START_LANE, point, random, road, timestamp } from '../src/route'
 function run(s: Simulation, seconds: number, input: Partial<ReturnType<typeof idle>> = {}) {
   const frame = { ...idle(), ...input }
@@ -60,8 +61,13 @@ test('left and right steering inputs affect heading and motion', () => {
   const original = road(0).yaw
   assert.ok(a.frame.yaw + a.heading < original - 0.1 && b.frame.yaw + b.heading > original + 0.1)
   assert.ok(a.lateral < b.lateral)
-  run(b, 4, { gas: 1, steer: 1 })
-  assert.ok(b.lateral <= 5.52)
+  b.traffic.density = b.outbound.density = 0
+  const right = { ...idle(), gas: 1, steer: 1 }
+  for (let tick = 0; tick < 5 * 120 && !b.signalLost; tick++) b.step(1 / 120, right)
+  assert.ok(b.lateral > OUTER_VERGE && b.signalLost)
+  run(b, 1)
+  assert.equal(b.lateral, LANE)
+  assert.equal(b.signalLost, false)
 })
 test('lights, indicator relay, cancellation, wiper park', () => {
   const s = new Simulation()
@@ -353,7 +359,7 @@ test('opposing traffic runs alongside a storm, stays on its side and respects th
     }
   }
   assert.ok(closest < 1.5 && s.traffic.passes >= 5 && pairs > 0)
-  assert.equal(shapes.size, 3)
+  assert.ok(shapes.size >= 3)
   assert.ok(paints.size > 2)
   assert.equal(s.impact, 0)
   s.traffic.density = 0
@@ -371,10 +377,15 @@ test('oncoming cars go around a roadside stop, and only hit a driver in their pa
   s.traffic = t
   s.speed = 18
   s.lateral = 1.81
-  v.s = 4.3
+  v.s = (separation(v.shape) + 0.5) / s.frame.len
   run(s, 0.06)
   assert.ok(s.impact > 0.7 && s.speed < 10)
-  assert.ok(s.lateral < 0.5)
+  assert.ok(
+    Math.abs(s.lateral - 1.81) < 0.04,
+    'a head-on contact must not return the player to the left lane',
+  )
+  assert.ok(v.speed > 0 && Math.abs(s.speed) > 0)
+  assert.ok(v.crashAge !== undefined)
 })
 
 test('every sign has a stable, unique reading within a complete set', () => {
@@ -416,7 +427,11 @@ test('a test wheel can negotiate a full day with traffic and weather', () => {
   let offset = 0
   for (let i = 0; i < DAY_SECONDS * 120; i++) {
     input.steer = wheelInput(s)
-    input.gas = Math.max(0, Math.min(1, (17.6 - s.speed) * 0.32))
+    // This driver has to lift and brake behind buses and at marked humps.
+    const lead = s.outbound.cars.find(car => car.s > s.s)
+    const pace = lead ? Math.min(18.6, lead.speed + 0.65 * (lead.s - s.s - 20)) : 18.6
+    input.gas = Math.max(0, Math.min(1, (pace - s.speed) * 0.32))
+    input.brake = Math.max(0, Math.min(1, (s.speed - pace) * 0.32))
     s.step(1 / 120, input)
     offset = Math.max(offset, Math.abs(s.lateral - LANE))
     assert.equal(s.impact, 0)

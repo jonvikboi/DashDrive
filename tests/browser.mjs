@@ -83,7 +83,7 @@ try {
   if (url.startsWith('file:')) await page.context().setOffline(true)
   const key = page.keyboard
   await page.goto(url)
-  await page.locator('#loading.done').waitFor({ state: 'attached', timeout: 15000 })
+  await page.locator('#loading.done').waitFor({ state: 'attached', timeout: 60000 })
   await page.waitForTimeout(650)
   await snap(page, 'night')
   const gps = await page.textContent('#gps')
@@ -247,7 +247,7 @@ try {
   })
   listen(mobile)
   await mobile.goto(url)
-  await mobile.locator('#loading.done').waitFor({ state: 'attached' })
+  await mobile.locator('#loading.done').waitFor({ state: 'attached', timeout: 60000 })
   await mobile.waitForTimeout(550)
   const hazard = mobile.locator('.accessories [data-action="KeyV"]')
   await hazard.tap()

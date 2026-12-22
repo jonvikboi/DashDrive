@@ -6,6 +6,9 @@ export type Surface = {
   normal: Float32Array
   uv: Float32Array
   index: Uint16Array | Uint32Array
+  lamps?: Float32Array
+  lampColors?: Float32Array
+  bulbs?: Float32Array
 }
 export interface Tile {
   base: number

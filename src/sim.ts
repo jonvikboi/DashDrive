@@ -3,7 +3,6 @@ import {
   currentBiome,
   clamp,
   damp,
-  guardrail,
   LANE,
   START_LANE,
   mix,
@@ -12,9 +11,13 @@ import {
   road,
   smooth,
 } from './route'
-import { Oncoming } from './oncoming'
-import { Outbound, CAR_LENGTH, CAR_WIDTH, followSpeed } from './outbound'
+import { guardrail } from './plots'
+import { Oncoming, type Arrival } from './oncoming'
+import { Suspension, WHEELBASE, rampSpeed } from './pavement'
+import { Outbound, followSpeed } from './outbound'
+import { CAR_LENGTH, CAR_WIDTH, clearance, separation } from './fleet'
 import { Bobble } from './bobble'
+import { impactDrag, strike, travelSpeed } from './impact'
 import { Lightbar } from './lightbar'
 import { hornSign, roadsideSign } from './signs'
 
@@ -116,6 +119,14 @@ export const DAY_SECONDS = 18 * 60
 // continues to use local wall time.
 export const CLOCK = [0, 6, 12, 18]
 export const PERIOD = ['Midnight', 'Midday', 'Overcast', 'Sunset']
+// Distances use the vehicle centre, measured from the centre line. The
+// asphalt ends at 4.34 m. A brief excursion onto the verge is recoverable.
+export const OUTER_VERGE = 7.35
+const VERGE_GRACE = 0.42
+const STATIC_TIME = 0.38
+const REPOSITION = 0.11
+const neutral = idle()
+
 export class Simulation {
   s = 0
   lateral = START_LANE
@@ -125,8 +136,24 @@ export class Simulation {
   yawRate = 0
   slip = 0
   private rearSlide = 0
-  private driftKick = 0
+  private rearPressure = 0
+  private crashBrake = 0
+  private outsideFor = 0
+  private returnTime = 0
+  get signalLost() {
+    return this.returnTime > 0
+  }
+  private obstruction?: Arrival
+  get skid() {
+    return Math.max(this.rearPressure * 0.6, this.rearSlide * 0.65, Math.abs(this.slip) * 3.5)
+  }
   private slipRate = 0
+  get engineLoad() {
+    return this.throttle * (this.changing > 0 ? 0.22 : 1)
+  }
+  get turnSpeed() {
+    return this.yawRate + this.slipRate
+  }
   get drifting() {
     return Math.abs(this.slip) > 0.065
   }
@@ -189,11 +216,13 @@ export class Simulation {
   selectRoute(route: Route) {
     if (this.route === route) return
     this.route = route
+    this.outsideFor = this.returnTime = 0
     this.s = 0
     this.frame = road(0, route)
     this.lateral = LANE
-    this.yawRate = this.heading = this.steer = this.slip = this.slipRate = this.rearSlide = 0
-    this.driftKick = 0
+    this.heading = this.steer = this.crashBrake = 0
+    this.obstruction = undefined
+    this.clearSlide()
     this.roughness = this.impact = this.shake = this.sideG = 0
     this.nextPlanning = 0
     // A jump to the first bend skips its braking zone. Keep the driver's
@@ -206,12 +235,14 @@ export class Simulation {
     this.traffic.next = 1.2
     this.outbound.reset(route, this.speed, this.events.rain)
     this.bobble.reset()
+    this.suspension.reset()
     if (this.events.kind === 'Roadside assistance') this.events.position = 196
   }
   events = new Encounters()
   traffic = new Oncoming()
   outbound = new Outbound()
   bobble = new Bobble()
+  suspension = new Suspension()
   police = new Lightbar()
   holdSpeed() {
     this.cruise = !this.cruise
@@ -266,7 +297,7 @@ export class Simulation {
         const limit = (6.55 * grip) / Math.max(0.00001, Math.abs(r.curve / (1 - LANE * r.curve)))
         cap = Math.min(cap, limit + 2 * braking * Math.max(0, d - v * 0.55 - 4))
       }
-      this.targetSpeed = Math.sqrt(cap)
+      this.targetSpeed = Math.min(Math.sqrt(cap), rampSpeed(this.s, 1, braking, CAR_LENGTH))
     }
     return this.targetSpeed
   }
@@ -282,30 +313,30 @@ export class Simulation {
     this.cruise = false
   }
   recover() {
+    this.outsideFor = this.returnTime = 0
+    this.stopped = this.throttle = this.accelerator = this.starter = 0
     // Returning from the passing lane must not place the player inside a car.
-    for (const car of this.outbound.cars) {
-      if (Math.abs(car.s - this.s) < 6) {
-        this.s = car.s - 7
-        this.frame = road(this.s, this.route)
-        break
-      }
+    for (let i = this.outbound.cars.length - 1; i >= 0; i--) {
+      const car = this.outbound.cars[i]
+      const room = separation(car.shape) + 1.6
+      if (Math.abs(car.s - this.s) < room) this.s = car.s - room - 0.12
     }
+    this.frame = road(this.s, this.route)
     this.bobble.reset()
+    this.suspension.reset()
     this.lateral = LANE
     this.speed =
       this.heading =
       this.steer =
       this.sideG =
-      this.yawRate =
-      this.slip =
-      this.rearSlide =
-      this.driftKick =
-      this.slipRate =
+      this.crashBrake =
       this.accel =
       this.impact =
       this.shake =
       this.roughness =
         0
+    this.clearSlide()
+    this.obstruction = undefined
     this.gear = 1
     this.cruise = false
     this.changing = 0
@@ -313,20 +344,98 @@ export class Simulation {
     this.ignition = true
     this.rpm = 880
   }
+  private clearSlide() {
+    this.yawRate = this.slip = this.slipRate = this.rearSlide = this.rearPressure = 0
+  }
+  // Resolve the shallowest overlap once, then let each vehicle coast
+  // independently. A moving wreck still has a solid bumper.
+  private contact(car: Arrival, opposing: boolean) {
+    const scale = this.frame.len * (1 - this.frame.curve * this.lateral)
+    const gap = (car.s - this.s) * scale
+    const span = separation(car.shape)
+    if (Math.abs(gap) >= span + 0.26) return
+    const offset = this.lateral - car.lateral
+    const sin = Math.abs(Math.sin(this.heading))
+    const width = clearance(car.shape) + Math.min(0.4, sin * 1.5)
+    const length = span + Math.min(0.26, sin * 0.7)
+    const sideDepth = width - Math.abs(offset)
+    const endDepth = length - Math.abs(gap)
+    if (sideDepth <= 0 || endDepth <= 0) return
+    if ('clean' in car) car.clean = false
+    this.cruise = false
+    const end = endDepth <= sideDepth || Math.abs(offset) < width * 0.52
+    const ahead = gap >= 0 ? 1 : -1
+    const travel = this.heading - this.slip
+    const forward = this.speed * Math.cos(travel)
+    const other = travelSpeed(car, opposing)
+    const closing = (forward - other) * ahead
+    const lateralSpeed = Math.abs(this.speed * Math.sin(this.heading - this.slip))
+    const hitSpeed = end ? closing : Math.hypot(lateralSpeed, closing * 0.34)
+    const damaged = car.crashAge !== undefined
+    const crash = damaged
+      ? end && closing > 9 && !this.impact
+      : opposing || (closing >= 8.5 && ahead > 0) || (!end && hitSpeed > 7.5)
+    if (crash) {
+      this.speed = strike(car, end ? forward : this.speed, opposing, ahead, end)
+      this.crashBrake = 1
+      this.obstruction = this.accelerator && end && ahead > 0 ? car : undefined
+      this.throttle = 0
+      this.heading = travel
+      this.clearSlide()
+    }
+    if (crash || (!this.impact && hitSpeed > 1.3)) {
+      this.impact = 1
+      this.shake = clamp(hitSpeed * 0.058, crash ? 0.52 : 0.22, 1)
+    }
+    if (end) {
+      this.s = car.s - (ahead * (length + 0.012)) / scale
+      this.frame = road(this.s, this.route)
+      if (crash || closing <= 0) return
+      // A driver keeping the throttle down can follow the moving bumper
+      // but cannot drive through it or trigger repeated crash impulses.
+      if (damaged) this.speed = other / Math.max(0.8, Math.cos(travel))
+      else if (ahead > 0) this.speed = other - Math.min(other * 0.34, closing * 0.24)
+      else this.speed = Math.max(0, this.speed)
+    } else {
+      const side = offset >= 0 ? 1 : -1
+      this.lateral = car.lateral + side * (width + 0.012)
+      this.heading = travel * side * this.speed < 0 ? side * Math.sign(this.speed) * 0.035 : travel
+      if (!crash && !damaged && hitSpeed > 1.3) this.speed *= 0.79
+      this.clearSlide()
+    }
+  }
   step(dt: number, input: Input) {
     this.time += dt
+    if (this.returnTime > 0) {
+      const next = Math.max(0, this.returnTime - dt)
+      // Move the car under the static so the first clear frame is back on the road.
+      if (this.returnTime > REPOSITION && next <= REPOSITION) this.recover()
+      this.returnTime = next
+      if (next > 0) {
+        this.cruise = false
+        input = neutral
+      }
+    }
     this.police.step(dt)
     if (this.cycle) this.hour = (this.hour + (dt * 24) / DAY_SECONDS) % 24
     const r = this.frame
     this.events.step(dt, this.s, Math.abs(this.speed) > 1)
     const stoppedAt = this.events.kind === 'Roadside assistance' ? this.events.position : null
-    this.traffic.step(dt, this.s, this.events.rain, stoppedAt, this.route)
-    this.outbound.step(dt, this.s, this.lateral, this.speed, this.events.rain, this.route)
+    this.traffic.step(
+      dt,
+      this.s,
+      this.events.rain,
+      stoppedAt,
+      this.route,
+      this.lateral,
+      this.speed,
+      this.events.wet,
+    )
+    this.outbound.step(dt, this.s, this.lateral, this.speed, this.events.rain, this.route, this.events.wet)
     this.starter = Math.max(0, this.starter - dt)
     this.changing = Math.max(0, this.changing - dt)
     this.impact = Math.max(0, this.impact - dt * 3.3)
     this.shake = damp(this.shake, 0, 7, dt)
-    const pulled = input.handbrake && !this.handbrake
     this.handbrake = input.handbrake
     if (input.horn && !this.horn && this.time > this.replyTime + 6) {
       const marker = roadsideSign(this.s, this.route)
@@ -345,7 +454,25 @@ export class Simulation {
     const v = Math.abs(this.speed)
     // Capture speed even when C is pressed before the driver lets go of W.
     // A new press or a deliberate increase on an analogue pedal takes over.
+    const blocked = this.obstruction
+    if (blocked) {
+      // Keep a pedal already pinned on impact from powering the car back
+      // into the same bumper. A fresh input or a clear path returns control.
+      const clear =
+        Math.abs(this.lateral - blocked.lateral) > clearance(blocked.shape) + 0.1 ||
+        blocked.s < this.s ||
+        blocked.s - this.s > separation(blocked.shape) + 32
+      if (
+        clear ||
+        !gas ||
+        gas > this.accelerator + 0.045 ||
+        !(this.traffic.cars.includes(blocked) || this.outbound.cars.some(c => c === blocked))
+      ) {
+        this.obstruction = undefined
+      }
+    }
     this.accelerator = gas
+    if (this.obstruction) gas = 0
     this.cruisePedal = Math.min(gas, this.cruisePedal)
     const accelerate = gas > 0 && (!this.cruisePedal || gas > this.cruisePedal + 0.045)
     if (accelerate || brake || steer || this.handbrake || !this.ignition) this.cruise = false
@@ -356,7 +483,14 @@ export class Simulation {
       for (const car of this.outbound.cars) {
         if (car.s <= this.s) continue
         // Use route distance as a lower bound. Curves only add to the gap.
-        target = Math.min(target, followSpeed(car.s - this.s, car.speed, 6.2 * grip))
+        target = Math.min(
+          target,
+          followSpeed(
+            car.s - this.s - separation(car.shape) + CAR_LENGTH,
+            Math.max(0, travelSpeed(car, false)),
+            6.2 * grip,
+          ),
+        )
         break
       }
       const error = target - v
@@ -371,7 +505,13 @@ export class Simulation {
     const reverse = this.gear === -1
     const drive = reverse ? brake : gas
     const stop = reverse ? gas : brake
-    this.braking = stop > 0 || this.handbrake
+    // Post-impact braking releases progressively under pedal input.
+    // Steering remains live, including while rolling back from a head-on hit.
+    if (this.crashBrake) {
+      if (v < 0.04) this.crashBrake = 0
+      else if (drive && !this.impact) this.crashBrake = Math.max(0, this.crashBrake - dt * 2.7)
+    }
+    this.braking = stop > 0 || this.handbrake || !!this.crashBrake
     const ratios = [0, 13, 8.5, 6, 4.5, 3.65, 3.05, 2.6]
     const motor = this.ignition && this.starter <= 0
     this.throttle = damp(this.throttle, motor ? drive : 0, arcade ? 17 : 12, dt)
@@ -386,24 +526,19 @@ export class Simulation {
         this.changing = 0.12
       }
     }
-    // Rear lock transfers load to the front axle. Below parking speed or
-    // in reverse the lever only brakes. A brief pull can start a slide, then
-    // tyre grip rebuilds more slowly under power or on a wet surface.
-    const turn = Math.max(Math.abs(steer), Math.abs(this.steer))
-    const counter = smooth(0, 0.09, -steer * this.slip)
-    // A tap breaks rear traction for a short, predictable window. Releasing
-    // the lever ends the actual braking immediately. The throttle sustains a
-    // powered slide, while straightening or countersteering catches it.
-    this.driftKick = Math.max(0, this.driftKick - dt)
-    if (arcade && pulled && turn > 0.13 && this.speed > 7) this.driftKick = 0.18
-    if (!arcade || counter > 0.12 || stop || this.speed < 5) this.driftKick = 0
-    const loose = this.handbrake || this.driftKick > 0
-    const lockup = loose ? smooth(4, 12.5, this.speed) * smooth(0.02, 0.39, turn) : 0
-    const power = this.throttle * smooth(0.06, 0.55, Math.abs(steer))
-    const recovery = arcade
-      ? mix(4.5, 0.66, Math.sqrt(power)) * (1 - 0.28 * this.events.wet) + 10 * counter + 6 * stop
-      : 3.8 - this.throttle * 1.82 - this.events.wet * 0.7 + 7 * counter + 4 * stop
-    this.rearSlide = damp(this.rearSlide, lockup, lockup > this.rearSlide ? (arcade ? 24 : 18) : recovery, dt)
+    // Rear braking uses up the tyre's friction budget over time. Let the
+    // wheel load build with the turn, so a tap or a straight-line stop
+    // cannot force the tail out. Load persists as the car changes direction.
+    const wet = this.events.wet
+    const counter = smooth(0, 0.095, -steer * this.slip)
+    const turn = Math.max(Math.abs(this.steer), Math.abs(this.sideG) * 0.78)
+    this.rearPressure = damp(this.rearPressure, +this.handbrake, this.handbrake ? 8.4 : 12.8, dt)
+    const load = smooth(0.05, 0.82, turn) * smooth(4, 13, this.speed)
+    const lockup = this.handbrake ? this.rearPressure * load : 0
+    const power = this.throttle * load
+    const recovery = (4.3 - 3.55 * power) * (1 - 0.32 * wet) + 4.6 * counter + 3.2 * stop
+    const breakaway = (arcade ? 6.4 : 4.6) * (1 + 0.42 * wet)
+    this.rearSlide = damp(this.rearSlide, lockup, lockup > this.rearSlide ? breakaway : recovery, dt)
     if (this.rearSlide < 0.0001) this.rearSlide = 0
     const slide = this.rearSlide * smooth(2, 8, this.speed)
     wheelRPM += slide * this.throttle * 1410
@@ -417,8 +552,8 @@ export class Simulation {
     const force = !motor
       ? 0
       : output *
-        this.throttle *
-        (this.changing > 0 ? 0.22 : 1) *
+        this.engineLoad *
+        (1 - this.crashBrake) *
         (reverse ? -0.48 : 1) *
         (this.handbrake ? slide * 0.28 : 1 - slide * (arcade ? 0.22 : 0.46))
     const resist =
@@ -426,7 +561,7 @@ export class Simulation {
       0.00053 * v * v +
       this.roughness * (1.6 + 0.14 * v) +
       (!drive && motor ? 0.54 : 0) +
-      stop * 12.9 * grip +
+      Math.max(stop * 12.9 * grip, this.crashBrake * impactDrag(v, wet)) +
       (this.handbrake ? mix(9.7, 2.5, slide) * grip : 0) +
       (arcade ? 2.48 : 4.4) * Math.abs(Math.sin(this.slip))
     const oldSpeed = this.speed
@@ -451,7 +586,7 @@ export class Simulation {
       const preview = road(this.s + (v * 0.16) / r.len, this.route)
       const arc = preview.curve / (1 - LANE * preview.curve)
       const targetYaw = arc * v - 2.65 * this.heading - (2.05 * (this.lateral - LANE)) / forward
-      steer = clamp(Math.atan((2.68 * targetYaw) / forward) / lock, -1, 1)
+      steer = clamp(Math.atan((WHEELBASE * targetYaw) / forward) / lock, -1, 1)
     }
     const turnRate = arcade
       ? steer
@@ -464,83 +599,57 @@ export class Simulation {
         : 17
     this.steer = damp(this.steer, steer, turnRate, dt)
     const steering = this.steer * lock * (this.cruise ? 1 : this.sensitivity)
-    const desired = (Math.tan(steering) * this.speed) / 2.68
+    const desired = (Math.tan(steering) * this.speed) / WHEELBASE
     // Integrate the velocity vector and the chassis independently. Sliding
     // rotates the body into the corner, without instantly redirecting momentum.
     const oldSlip = this.slip
-    const traction = limit * (1 - (arcade ? 0.24 - 0.18 * fast : 0.18) * slide)
-    const pathTurn = clamp(desired, -traction, traction)
-    const yawResponse = arcade ? 23 - 15.4 * slide + 4 * counter : 17 - slide * 10
+    const traction = limit * (1 - (arcade ? 0.2 : 0.26) * slide)
+    const pathTurn = clamp(desired + oldSlip * slide * 0.31, -traction, traction)
+    const yawResponse = arcade ? 23 - 16 * slide : 17 - slide * 11
     this.yawRate = damp(this.yawRate, pathTurn, yawResponse, dt)
-    // A damped yaw response lets the rear swing out on entry, hold a small
-    // angle under power, and tuck back in when the driver countersteers.
-    const angle = arcade ? 0.445 + 0.045 * this.events.wet - 0.052 * fast : 0.39 + 0.085 * this.events.wet
-    const target = slide * angle * Math.tanh(2.45 * this.steer) * (arcade ? 1 - 0.92 * counter : 1)
-    const response = arcade ? 11.45 + 5.6 * counter + (steer ? 0 : 1.7) : 10.8 + 4 * counter
-    this.slipRate += (response * response * (target - oldSlip) - 1.65 * response * this.slipRate) * dt
-    this.slip = clamp(oldSlip + this.slipRate * dt, -0.48, 0.48)
+
+    // With less rear grip the front axle generates a yaw moment about
+    // the centre of mass. Integrate angular acceleration, not a prescribed
+    // drift angle. Restoring torque rises with tyre grip and lateral slip.
+    const demand = clamp((0.72 * desired + 0.28 * this.yawRate) / limit, -1, 1)
+    const moment = (arcade ? 13.8 : 11.9) * slide * demand * (1 + 0.24 * wet - 0.18 * fast)
+    const aligning = (36 - 21 * slide + 140 * oldSlip ** 2) * oldSlip
+    const damping = (9.6 - 2.5 * slide + 1.2 * counter) * this.slipRate
+    this.slipRate += (moment - aligning - damping) * dt
+    this.slip = oldSlip + this.slipRate * dt
     if (!slide && Math.abs(this.slip) + Math.abs(this.slipRate) < 0.0001) this.slip = this.slipRate = 0
     const yaw = r.yaw + this.heading + this.yawRate * dt + this.slip - oldSlip
     this.sideG = damp(this.sideG, (this.yawRate * this.speed) / 9.81, 8, dt)
     const travel = this.heading - oldSlip + this.yawRate * dt * 0.5
     const ds = (dt * this.speed * Math.cos(travel)) / (r.len * (1 - r.curve * this.lateral))
+    const oldD = this.lateral,
+      oldHeading = this.heading
     this.s += ds
     this.frame = road(this.s, this.route)
     this.lateral += Math.sin(travel - (this.frame.yaw - r.yaw) * 0.5) * this.speed * dt
     this.heading = yaw - this.frame.yaw
-    // Allow the whole left lane for a clear pass. A sideswipe sheds speed and
-    // deflects the car away from the other vehicle, as it does at a barrier.
-    let clearance = stoppedAt !== null && Math.abs(stoppedAt - this.s) < 4.25 ? 1.34 : Infinity
-    for (const car of this.traffic.cars) {
-      if (Math.abs(car.s - this.s) * this.frame.len < 4.24)
-        clearance = Math.min(clearance, car.lateral - 1.82)
-    }
-    if (this.lateral > clearance) {
+    for (const car of this.traffic.cars) this.contact(car, true)
+    for (const car of this.outbound.cars) this.contact(car, false)
+    // The roadside assistance event is a parked vehicle on the shoulder.
+    if (stoppedAt !== null && Math.abs(stoppedAt - this.s) < CAR_LENGTH && this.lateral > 3.15 - CAR_WIDTH) {
       this.cruise = false
-      if (this.impact === 0) {
+      if (!this.impact) {
         this.impact = 1
-        this.shake = 0.95
+        this.shake = 0.8
         this.speed *= 0.43
       }
-      this.lateral = clearance
+      this.lateral = 3.15 - CAR_WIDTH
       this.heading = -0.125 * direction
-      this.yawRate = this.slip = this.rearSlide = this.slipRate = this.driftKick = 0
-    }
-    // A rear contact sheds closing speed, never teleports the player into
-    // opposing traffic. A late merge instead touches the car's near flank.
-    for (const car of this.outbound.cars) {
-      const sideGap = this.lateral - car.lateral
-      const gap = (car.s - this.s) * this.frame.len
-      if (Math.abs(gap) >= CAR_LENGTH || Math.abs(sideGap) >= CAR_WIDTH) continue
-      car.clean = false
-      this.cruise = false
-      const behind = gap >= 0
-      const closing = (this.speed - car.speed) * (behind ? 1 : -1)
-      const longitudinal = Math.abs(gap) > CAR_LENGTH - 0.08 - Math.max(0, closing) * dt
-      if (longitudinal || clearance - car.lateral < CAR_WIDTH) {
-        this.s = car.s + ((behind ? -1 : 1) * (CAR_LENGTH + 0.03)) / this.frame.len
-        this.frame = road(this.s, this.route)
-        if (closing > 0) {
-          const loss = Math.min(car.speed * 0.34, closing * 0.24)
-          this.speed = behind ? car.speed - loss : Math.max(0, this.speed)
-        }
-      } else {
-        const sign = sideGap > 0 ? 1 : -1
-        this.lateral = car.lateral + sign * (CAR_WIDTH + 0.012)
-        this.heading = 0.052 * sign * direction
-        if (!this.impact) this.speed *= 0.79
-        this.yawRate = this.slip = this.rearSlide = this.slipRate = this.driftKick = 0
-      }
-      if (!this.impact && (!longitudinal || closing > 1.3)) {
-        this.impact = 1
-        this.shake = clamp(Math.abs(closing) * 0.055, 0.3, 1)
-      }
+      this.clearSlide()
     }
     const offset = Math.abs(this.lateral),
       side = Math.sign(this.lateral)
     this.roughness = smooth(3.1, 4.48, offset)
-    const barrier = guardrail(this.s, side, this.route) ? RAIL - 0.89 : 5.52
-    if (offset > barrier) {
+    // Keep a rail solid on approach. Entering a rail section from behind
+    // the posts shouldn't snap a car several metres across the verge.
+    const barrier = RAIL - 0.89
+    const rail = Math.abs(oldD) < RAIL && guardrail(this.s, side, this.route)
+    if (rail && offset > barrier) {
       this.cruise = false
       const hitSpeed = Math.abs(Math.sin(this.heading - this.slip)) * v
       this.lateral = side * (barrier - 0.018)
@@ -551,12 +660,32 @@ export class Simulation {
           this.speed *= clamp(0.91 - hitSpeed * 0.025, 0.45, 0.91)
         }
         this.heading = -side * direction * Math.min(0.105, Math.abs(this.heading) * 0.32)
-        this.yawRate = this.slip = this.rearSlide = this.slipRate = this.driftKick = 0
+        this.clearSlide()
       }
       this.speed *= Math.exp(-dt * 1.2)
     }
+    if (!rail && offset > OUTER_VERGE) {
+      this.cruise = false
+      this.outsideFor += dt
+      // Deep grass slows the car and keeps the camera out of walls and
+      // trees while the driver still has a chance to steer back.
+      this.speed *= Math.exp(-dt * 2.7)
+      this.lateral = side * Math.min(offset, OUTER_VERGE + 0.6)
+      if (!this.returnTime && this.outsideFor >= VERGE_GRACE) this.returnTime = STATIC_TIME
+    } else this.outsideFor = 0
     this.distance += Math.abs(this.speed) * dt
     this.peak = Math.max(this.peak, this.kmh)
+    this.suspension.step(
+      dt,
+      this.time,
+      Math.abs(this.speed),
+      r,
+      oldD,
+      oldHeading,
+      this.frame,
+      this.lateral,
+      this.heading,
+    )
     this.bobble.step(dt, this)
 
     if (this.indicators !== 2) {

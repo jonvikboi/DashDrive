@@ -6,6 +6,7 @@ import { Traffic } from './traffic'
 import { Dashboard } from './dashboard'
 import type { Deadpool } from './deadpool'
 import { Forest } from './world'
+import type { Decor } from './decor'
 import { Rain } from './rain'
 import { Pacific } from './coast'
 import { Vistas } from './vistas'
@@ -60,7 +61,9 @@ export class DriveView {
   cameraLook = 0.78
   filter = 0.23
   motion = true
+  motionBlur = 0.45
   bobblehead = 2
+  decor: Decor = 0
   touch = false
   stats = { fps: 0, calls: 0, triangles: 0, width: 0, height: 0, quality: 2 }
   constructor(canvas: HTMLCanvasElement, maps: Maps, models: Models, deadpool: Deadpool) {
@@ -111,13 +114,20 @@ export class DriveView {
       'Wipe',
       'Motor',
       'Quality',
+      'SignalLost',
+      'Decor',
     ])
       u['u' + key] = { value: 0 }
     for (const key of ['Sun', 'Light', 'Dir', 'Right', 'Viewer']) u['u' + key] = { value: new T.Vector3() }
     u.uBeacon = { value: new T.Vector4(0, 0, 0, 0) }
     u.uHorizon = { value: 185 }
     u.uCars = { value: 0 }
+    u.uCarHigh = { value: new Float32Array(2) }
+    u.uWarningCount = { value: 0 }
+    u.uWarnings = { value: [new T.Vector4(), new T.Vector4()] }
+    u.uWarningDir = { value: [new T.Vector4(), new T.Vector4()] }
     u.uTailCount = { value: 0 }
+    u.uTailLength = { value: new Float32Array(2) }
     u.uTailBeam = { value: new Float32Array(2) }
     u.uTails = { value: [new T.Vector4(), new T.Vector4()] }
     u.uTailDir = { value: [new T.Vector4(), new T.Vector4()] }
@@ -135,8 +145,8 @@ export class DriveView {
     u.uBloom = { value: 0 }
     const mats = shaders(u, maps)
     this.atlas = canopyAtlas(gl, models, mats, u)
-    this.forest = new Forest(this.world, models, mats)
-    this.pacific = new Pacific(this.world, u, maps, this.queue)
+    this.forest = new Forest(this.world, models, mats, this.queue)
+    this.pacific = new Pacific(this.world, u, maps, mats.marine, this.queue)
     this.vistas = new Vistas(this.world, mats, this.queue)
     this.traffic = new Traffic(this.world, u)
     this.dashboard = new Dashboard(u, deadpool)
@@ -170,6 +180,7 @@ export class DriveView {
     this.bloom = new CameraBloom(this.exposure.texture)
     u.uRoadUp = { value: new T.Vector3() }
     u.uTravel = { value: new T.Vector3() }
+    u.uShutter = { value: new T.Vector2() }
     u.uHalfFov = { value: new T.Vector2() }
     u.uInverseClips = { value: new T.Vector2(1 / this.camera.near, 1 / this.camera.far) }
     this.tapeMat = new T.ShaderMaterial({
@@ -197,7 +208,7 @@ export class DriveView {
     this.resize()
     // Warm the program variants before driving. Several are first visible
     // kilometres later. Compiling them on the approach can stall a frame.
-    this.ready = this.prime([mats.road, mats.land, mats.ridges, mats.fixtures], maps)
+    this.ready = this.prime([mats.road, mats.land, mats.ridges, mats.fixtures, mats.homes, mats.marine], maps)
   }
   private async prime(materials: T.Material[], maps: Maps) {
     const gl = this.renderer
@@ -208,6 +219,18 @@ export class DriveView {
     this.world.add(...tiles)
     // Use the actual colour attachment. Three.js compiles a different set
     // of programs when drawing directly to the default sRGB framebuffer.
+    // Upload before kicking off shader compilation. A synchronous texture
+    // upload after compileAsync can force the driver to finish every program
+    // before control returns to the loading animation.
+    const textures = Object.values(maps)
+    let batch = performance.now()
+    for (const texture of textures) {
+      gl.initTexture(texture)
+      if (performance.now() - batch > 7) {
+        await new Promise(requestAnimationFrame)
+        batch = performance.now()
+      }
+    }
     gl.setRenderTarget(this.buffer)
     const world = gl.compileAsync(this.world, this.camera)
     this.quad.material = this.tapeMat
@@ -216,7 +239,6 @@ export class DriveView {
     this.quad.material = this.sensorMat
     gl.setRenderTarget(null)
     const screen = gl.compileAsync(this.pass, this.screen)
-    for (const texture of Object.values(maps)) gl.initTexture(texture)
     await Promise.all([world, cabin, screen])
     const batches = this.world.children.filter((o): o is T.InstancedMesh => o instanceof T.InstancedMesh)
     for (const b of batches) b.count = 1
@@ -370,12 +392,13 @@ export class DriveView {
       (Math.sin(11 * t) * 0.5 + Math.sin(21 * t) * 0.32 + Math.sin(36 * t) * 0.28) *
         (grit + sim.shake * 0.045 + Math.abs(sim.slip) * 0.009) +
       Math.sin(44 * t) * idle
-    const lean = r.bank * 0.74 + (sim.sideG * 0.036 + sim.slip * 0.047) * (this.motion ? 1 : 0.11)
+    const ride = sim.suspension
+    const lean = r.bank * 0.74 + (sim.sideG * 0.036 + sim.slip * 0.047 + ride.roll) * (this.motion ? 1 : 0.11)
     const amount = this.motion ? 1 : 0.11
-    const camPitch = pitch - 0.001 + amount * (bounce + sim.accel * 0.003)
+    const camPitch = pitch - 0.001 + amount * (bounce + sim.accel * 0.003 + ride.pitch * 0.72)
     const camYaw = yaw + amount * sim.shake * 0.02 * Math.sin(33 * t)
     cam.rotation.set(camPitch, -camYaw, lean + amount * bounce * 0.41, 'YXZ')
-    cam.position.set(start.x, start.y + 1.46 + amount * bounce, start.z + origin)
+    cam.position.set(start.x, start.y + 1.46 + amount * (bounce + ride.lift), start.z + origin)
     const { day, dusk, sunrise, angle, elevation, overcast, trafficLights } = sim.sky
     u.uSun.value
       .set(
@@ -396,9 +419,11 @@ export class DriveView {
         )
         .normalize()
     }
-    u.uDir.value.set(Math.sin(yaw), pitch + 0.002 * sim.accel, -Math.cos(yaw)).normalize()
-    u.uRight.value.set(Math.cos(yaw), r.bank, Math.sin(yaw)).normalize()
-    u.uLight.value.set(start.x, start.y + 0.663, start.z + origin).addScaledVector(u.uDir.value, 1.42)
+    u.uDir.value.set(Math.sin(yaw), pitch + 0.002 * sim.accel + ride.pitch * 0.65, -Math.cos(yaw)).normalize()
+    u.uRight.value.set(Math.cos(yaw), r.bank + ride.roll, Math.sin(yaw)).normalize()
+    u.uLight.value
+      .set(start.x, start.y + 0.663 + ride.lift, start.z + origin)
+      .addScaledVector(u.uDir.value, 1.42)
     u.uViewer.value.set(r.x, 0, origin - sim.s)
     u.uTime.value = t
     u.uAngle.value = angle
@@ -416,6 +441,7 @@ export class DriveView {
     u.uFlash.value = sim.events.lightning
     u.uStrike.value = sim.events.strikes
     u.uSpeed.value = this.motion ? Math.abs(sim.speed) : 0
+    u.uShutter.value.set(clamp(this.motionBlur), clamp(sim.turnSpeed, -1.1, 1.1))
     u.uMotor.value = sim.ignition ? amount : 0
     u.uWipe.value = sim.wipe
     u.uSweep.value.set(sim.sweepPhase, sim.parkedFor)
@@ -426,10 +452,12 @@ export class DriveView {
     u.uStrength.value = this.filter
     u.uScanSkew.value = this.motion ? clamp(sim.yawRate, -1.1, 1.1) * 0.009 : 0
     u.uQuality.value = quality
+    u.uSignalLost.value = +sim.signalLost
+    u.uDecor.value = this.decor
     u.uBloom.value = this.bloomAmount * (1 - (0.83 - 0.19 * this.cameraLook) * day)
     gl.info.reset()
     this.queue.trim(sim.s, sim.route)
-    this.forest.update(sim.s, quality, camYaw, this.ratio, sim.route)
+    this.forest.update(sim.s, quality, camYaw, this.ratio, sim.route, this.decor)
     cam.updateMatrixWorld()
     // The body can be looking into a drift while momentum still carries
     // the camera straight on. Use travel, in view space, for the shutter.

@@ -3,9 +3,7 @@ import {
   type Frame,
   type Route,
   biome,
-  landPoint,
   ground,
-  guardrail,
   hash,
   hillside,
   point,
@@ -17,20 +15,28 @@ import {
   terrain,
 } from './route'
 import { skerries } from './shore'
+import { frontage, garden, guardrail, plotAt, lotsInSection, type Plot } from './plots'
+import type { Scenery } from './scenery'
+import { residence } from './houses'
+import type { Decor } from './decor'
 import { Grid, type Surface } from './surface'
 import type { Materials, Models } from './assets'
-import { cols, rows, roadsideSign } from './signs'
+import { cols, rows, roadsideSign, HUMPS } from './signs'
+import { crossing, rampHeight, RAMP_EDGE, STUD, WARNING_DISTANCE } from './pavement'
 
 const vec = new T.Vector3()
 export const NEAR = 224
-export function meshFromSurface(surface: Surface, mat: T.Material) {
+function geometryFromSurface(surface: Surface) {
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.BufferAttribute(surface.position, 3))
   g.setAttribute('normal', new T.BufferAttribute(surface.normal, 3))
   g.setAttribute('color', new T.BufferAttribute(surface.color, 3))
   g.setAttribute('uv', new T.BufferAttribute(surface.uv, 2))
   g.setIndex(new T.BufferAttribute(surface.index, 1))
-  return new T.Mesh(g, mat)
+  return g
+}
+export function meshFromSurface(surface: Surface, mat: T.Material) {
+  return new T.Mesh(geometryFromSurface(surface), mat)
 }
 class Strips extends Grid {
   markers: number[] = []
@@ -111,18 +117,103 @@ function fixtures(f: Strips, r: Frame, side: number) {
         side < 0 ? 1 : 0,
       )
     }
-  } else if (s % 24 === 0) {
+  } else if (s % 24 === 0 && !frontage(s, side, r.route)) {
     f.post(r, side * 4.68, 0.79, 0.115)
     f.panel(road(s - 0.068, r.route), side * 4.68, 0.675, 0.125, 0.21, 0, 0.14)
     f.panel(road(s - 0.076, r.route), side * 4.68, 0.69, 0.072, 0.125, 2, side < 0 ? 1 : 0)
   }
-  // Raised pavement studs with retroreflective inserts.
-  if (s % 12 === 0) {
-    for (const d of [side * 3.93, side * 0.23]) {
-      const face = road(s - 0.04, r.route)
-      f.panel(face, d, 0.017, 0.138, 0.036, 0, 0.54)
-      f.panel(road(s - 0.047, r.route), d, 0.021, 0.106, 0.025, 2, Math.abs(d) < 1 ? 1 : 0)
+  if (s % STUD.step === 0) {
+    stud(f, r, side * STUD.outer, 0)
+    stud(f, r, side * STUD.inner, 1)
+  }
+}
+
+// Rounded chamfered housing with an inset lens on each sloping face.
+// One light fleck per stud keeps the distant glints in the same batch.
+function stud(f: Strips, r: Frame, d: number, tint: number) {
+  const w = STUD.width * 0.5,
+    b = STUD.length * 0.5,
+    h = STUD.height
+  const at = (x: number, z: number, y: number) => {
+    const p = point(r, d + x, y + r.grade * z)
+    p.x += r.sin * z
+    p.z -= r.cos * z
+    return p
+  }
+  const ring = [
+    [-0.76, -1],
+    [0.76, -1],
+    [1, -0.64],
+    [1, 0.64],
+    [0.76, 1],
+    [-0.76, 1],
+    [-1, 0.64],
+    [-1, -0.64],
+    [-0.76, -1],
+  ]
+  for (const level of [0, 1]) {
+    for (const [x, z] of ring)
+      f.v(
+        at(x * w * (1 - 0.19 * level), z * b * (1 - 0.53 * level), level ? h : -0.002),
+        x,
+        z,
+        0,
+        0.26 + 0.38 * level,
+      )
+  }
+  f.row(ring.length)
+  const j = f.vertices.length / 3 - ring.length
+  f.face(j, j + 1, j + 7, j + 2)
+  f.face(j + 7, j + 2, j + 6, j + 3)
+  f.face(j + 6, j + 3, j + 5, j + 4)
+  for (const dir of [-1, 1]) {
+    const start = f.vertices.length / 3
+    for (const t of [0.11, 0.88])
+      for (const x of [-1, 1]) f.v(at(x * 0.048, dir * (b * (1 - 0.53 * t) + 0.002), h * t), x, t, 2, tint)
+    f.face(start, start + 1, start + 2, start + 3)
+  }
+  const p = at(0, -0.05, h * 0.69)
+  f.markers.push(p.x, p.y, p.z, tint)
+}
+
+function trafficCalming(f: Strips, start: number, route: Route) {
+  const site = crossing(start + SEG / 2)
+  const warning = site.s - WARNING_DISTANCE
+  if (warning >= start && warning < start + SEG) {
+    const r = road(warning, route)
+    f.post(r, -5.18, 1.95, 0.085, -1.8)
+    f.panel(road(warning - 0.06, route), -5.18, 1.86, 1.52, 1.52, 1, 1, HUMPS)
+  }
+  if (site.s < start || site.s >= start + SEG) return
+  const { half, kind } = site.profile
+  const columns = [
+    -RAMP_EDGE,
+    -RAMP_EDGE + 0.11,
+    -RAMP_EDGE + 0.22,
+    -1.88,
+    0,
+    1.88,
+    RAMP_EDGE - 0.22,
+    RAMP_EDGE - 0.11,
+    RAMP_EDGE,
+  ]
+  for (let i = 0; i <= 20; i++) {
+    const t = i / 10 - 1,
+      s = site.s + half * t,
+      r = road(s, route)
+    for (const d of columns) {
+      const lift = rampHeight(site, s, d)
+      f.v(point(r, d, lift + 0.002), d, t, kind === 'bump' ? 3 : 4, lift)
     }
+    if (i) f.row(columns.length)
+  }
+  // A white arrowhead precedes each lane's leading edge.
+  for (const dir of [-1, 1]) {
+    for (const off of [-2.65, -0.36]) {
+      const r = road(site.s + dir * (off - half), route)
+      for (const x of [-1, 1]) f.v(point(r, -1.86 * dir + x * 1.36, 0.006), x, off, 5)
+    }
+    f.row(2)
   }
 }
 function sign(f: Strips, r: Frame, side: number, kind: number) {
@@ -151,11 +242,14 @@ class Section {
   markers: number[]
   private notice: ReturnType<typeof roadsideSign>
   objects: T.Mesh[] = []
+  private homes: T.Mesh[] = []
   plants: Placement[] = []
   constructor(
     readonly start: number,
     mats: Materials,
     readonly route: Route,
+    queue: Scenery,
+    decor: Decor,
   ) {
     this.notice = roadsideSign(start + SEG / 2, route)
     const tarmac = new Strips(start),
@@ -171,6 +265,7 @@ class Section {
       }
       if (i) tarmac.row(3)
     }
+    const beds: number[] = []
     for (let i = 0; i <= SEG; i += 2) {
       const s = start + i,
         r = road(s, route)
@@ -178,8 +273,11 @@ class Section {
         -62, -45, -30, -21, -14, -10, -8, -6.8, -5.7, -5, -4.32, -4.04, 4.04, 4.32, 5, 5.7, 6.8, 8, 10, 14,
         21, 30, 45, 62,
       ]) {
-        const p = landPoint(r, d, this.verge(s, d))
+        const { p, lawn, yard } = garden(r, d, this.verge(s, d))
+        if (yard) beds.push(...yard)
+        else beds.push(0, 0, 0, 0)
         land.v(p, d, s - start + (start % 32768), r.region.canyon, r.region.coast)
+        land.colors[land.colors.length - 1] = 1 - lawn
       }
       if (i) land.row(24)
     }
@@ -199,11 +297,13 @@ class Section {
         const s = start + i,
           r = road(s, route)
         if (s % 4 === 0) fixtures(metal, r, side)
+        if (side < 0 && Math.abs(s - (crossing(s).s - WARNING_DISTANCE)) < 9) continue
         const odd = this.notice
         if (odd.side === side && Math.abs(s - odd.s) < 14) {
           if (s === odd.s) sign(metal, r, side, odd.index + 3)
           continue
         }
+        if (frontage(s, side, route)) continue
         if (s === 28 && side === 1 && r.region.canyon < 0.5) sign(metal, r, side, 0)
         if (s % 192 === 0 && s !== 0 && side === 1 && Math.abs(road(s + 35, route).curve) > 0.004)
           sign(metal, r, side, 0)
@@ -211,9 +311,11 @@ class Section {
         if (s % 16 === 0 && Math.abs(s) > 20 && curve * side < -0.0105) sign(metal, r, side, side > 0 ? 1 : 2)
       }
     }
+    trafficCalming(metal, start, route)
     const pavement = tarmac.mesh(mats.road),
       floor = land.mesh(mats.land),
       barriers = metal.mesh(mats.fixtures)
+    floor.geometry.setAttribute('yard', new T.Float32BufferAttribute(beds, 4))
     pavement.layers.set(3)
     pavement.renderOrder = -5
     floor.renderOrder = -4
@@ -221,6 +323,85 @@ class Section {
     this.objects.push(pavement, floor, barriers)
     this.markers = metal.markers
     this.scatter()
+    this.dressHouses(mats, queue, decor)
+  }
+  dressHouses(mats: Materials, queue: Scenery, decor: Decor) {
+    const { start, route } = this
+    const prepared = queue.take('homes', start, route)
+    lotsInSection(start, route).forEach((lot, i) => {
+      const surface = prepared?.surfaces[i] ?? residence(lot, start, decor)
+      let home = this.homes[i]
+      if (home) {
+        home.geometry.dispose()
+        home.geometry = geometryFromSurface(surface)
+      } else {
+        home = meshFromSurface(surface, mats.homes)
+        home.renderOrder = -2
+        this.objects.push(home)
+        this.homes.push(home)
+        this.landscapeYard(lot)
+      }
+      const { lamps, lampColors, bulbs } = surface
+      // One depth-tested point batch per decorated address, local to the
+      // same section as the property. Undecorated houses need no extra draw.
+      const previous = home.children[0] as T.Points | undefined
+      if (previous) {
+        home.remove(previous)
+        previous.geometry.dispose()
+      }
+      if (bulbs?.length) {
+        const lights = new T.BufferGeometry()
+        const data = new T.InterleavedBuffer(bulbs, 8)
+        lights.setAttribute('position', new T.InterleavedBufferAttribute(data, 3, 0))
+        lights.setAttribute('color', new T.InterleavedBufferAttribute(data, 3, 3))
+        lights.setAttribute('lamp', new T.InterleavedBufferAttribute(data, 2, 6))
+        const points = new T.Points(lights, mats.bulbs)
+        points.layers.set(1)
+        points.renderOrder = 2
+        home.add(points)
+      }
+      home.onBeforeRender = () => {
+        mats.homes.uniforms.uLotLights.value = lamps
+        mats.homes.uniforms.uLotColors.value = lampColors
+        mats.homes.uniformsNeedUpdate = true
+      }
+    })
+  }
+  private landscapeYard(lot: Plot) {
+    const r = lot.frame,
+      rand = random(lot.seed + 217)
+    const plant = (id: string, u: number, v: number, height: number, width: number) => {
+      const d = v * lot.side
+      this.plants.push({
+        id,
+        x: r.x + u * r.sin + d * r.cos,
+        y: lot.y - 0.115,
+        z: -r.s - u * r.cos + d * r.sin,
+        rotation: rand() * 6.28,
+        tint: 0.84 + rand() * 0.36,
+        size: height,
+        width,
+      })
+    }
+    for (const side of [-1, 1]) {
+      const x = side * (lot.width - 1.24)
+      plant(
+        'tree' + (rand() > 0.55 ? 4 : 3),
+        x,
+        14.9 + rand() * 7,
+        0.34 + 0.26 * rand(),
+        0.34 + 0.22 * rand(),
+      )
+      for (let j = 0; j < 8; j++) {
+        plant('brush', x + side * 0.44, 10 + j * 1.62, 0.63 + rand() * 0.48, 1.33)
+      }
+    }
+    for (let j = 0; j < 22; j++) {
+      const x = (rand() - 0.5) * (lot.width - 1) * 2
+      if (Math.abs(x - lot.drive) < lot.driveWidth * 0.5 + 1.05 || Math.abs(x) < 1.64) continue
+      if (lot.coastal && lot.pool && x * lot.drive < 0) continue
+      plant('brush', x, lot.coastal ? 10 + rand() * 2 : lot.front - 3.3 - rand(), 0.48 + rand() * 0.61, 1.28)
+    }
   }
   private verge(s: number, d: number) {
     const original = ground(s, d, this.route)
@@ -271,7 +452,26 @@ class Section {
         id !== 'fern'
       )
         return
-      const p = landPoint(road(s, this.route), d, height + this.verge(s, d))
+      const side = Math.sign(d)
+      if (Math.abs(d) < 12 && !guardrail(s, side, this.route)) {
+        const clearance =
+          id === 'cliff'
+            ? 11.9
+            : id.startsWith('tree')
+              ? 9.25
+              : id === 'boulder'
+                ? 8.4 + width
+                : (id === 'brush' || id === 'shrub') && size > 0.92
+                  ? 8.75
+                  : 0
+        if (Math.abs(d) < clearance) d = side * (clearance + 0.37 * (Math.abs(d) - 5))
+      }
+      const r = road(s, this.route)
+      const { p, clear } = garden(r, d, this.verge(s, d))
+      if (clear) return
+      const lot = plotAt(s, Math.sign(d), this.route)
+      if (lot && (id === 'cliff' || id === 'outcrop') && Math.abs(lot.frame.s - s) < lot.width + 9) return
+      p.y += height
       this.plants.push({ ...p, id, rotation: rot, size, width, tint })
     }
     for (const side of [-1, 1]) {
@@ -406,6 +606,7 @@ export class Forest {
   private prev = -Infinity
   private last = 0
   private route: Route = 'trip'
+  private decor: Decor = 0
   private lastYaw = 0
   private lastAspect = 0
   private matrix = new T.Matrix4()
@@ -414,6 +615,7 @@ export class Forest {
     private scene: T.Scene,
     models: Models,
     private mats: Materials,
+    private queue: Scenery,
   ) {
     // Keep the centre of each tiny insert luminous even when its physical face
     // is less than a pixel tall. One draw covers all road and rail reflectors.
@@ -459,7 +661,8 @@ export class Forest {
     b.setColorAt(b.count, this.tint.setRGB(p.tint, transition, 0))
     b.count++
   }
-  update(s: number, quality: number, yaw: number, aspect: number, route: Route) {
+  update(s: number, quality: number, yaw: number, aspect: number, route: Route, decor: Decor = 0) {
+    const redress = this.decor !== decor
     const sin = Math.sin(yaw),
       cos = Math.cos(yaw)
     const halfFov = Math.atan(0.68 * Math.max(1.1, aspect)) + 0.12
@@ -468,6 +671,7 @@ export class Forest {
     const start = Math.floor(s / SEG) * SEG
     const distance = NEAR
     if (
+      !redress &&
       this.route === route &&
       Math.abs(this.prev - s) < 1.35 &&
       Math.floor(this.prev / SEG) === Math.floor(s / SEG) &&
@@ -476,6 +680,19 @@ export class Forest {
       Math.abs(this.lastYaw - yaw) < 0.06
     )
       return
+    // Prepare just outside both streaming boundaries. A newly selected
+    // road falls back to synchronous construction for its initial view.
+    if (redress) {
+      this.decor = decor
+      this.queue.setDecor(decor)
+    }
+    if (redress || route !== this.route || Math.floor(this.prev / SEG) * SEG !== start) {
+      for (let j = 1; j <= 3; j++) {
+        for (const base of [start + distance + j * SEG, start - (1 + j) * SEG]) {
+          if (lotsInSection(base, route).length) this.queue.prepare('homes', base, route)
+        }
+      }
+    }
     this.route = route
     this.lastYaw = yaw
     this.lastAspect = aspect
@@ -487,6 +704,7 @@ export class Forest {
         for (const m of chunk.objects) {
           m.removeFromParent()
           m.geometry.dispose()
+          for (const child of m.children) (child as T.Points).geometry.dispose()
         }
         this.active.delete(base)
       }
@@ -498,10 +716,10 @@ export class Forest {
     for (let i = start - SEG; i <= start + distance; i += SEG) {
       let chunk = this.active.get(i)
       if (!chunk) {
-        chunk = new Section(i, this.mats, route)
+        chunk = new Section(i, this.mats, route, this.queue, decor)
         this.scene.add(...chunk.objects)
         this.active.set(i, chunk)
-      }
+      } else if (redress) chunk.dressHouses(this.mats, this.queue, decor)
       for (const m of chunk.objects) m.position.z = origin - i
       const a = chunk.markers
       for (let j = 0; j < a.length; j += 4) {

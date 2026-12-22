@@ -2,12 +2,17 @@ import * as T from 'three'
 import { cols, rows, drawOddSigns } from './signs'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { deadpoolFigure } from './deadpool'
+import { LOT_LIGHTS } from './houses'
 import vert from './shaders/world.vert?raw'
 import { lighting as light } from './atmosphere'
 import asphalt from './shaders/road.frag?raw'
 import land from './shaders/land.frag?raw'
 import ridges from './shaders/ridges.frag?raw'
 import fixtures from './shaders/fixtures.frag?raw'
+import details from './shaders/details.frag?raw'
+import bulbsVertex from './shaders/bulbs.vert?raw'
+import holiday from './shaders/holiday.glsl?raw'
+import bulbsFragment from './shaders/bulbs.frag?raw'
 import plant from './shaders/plant.frag?raw'
 
 export type Maps = Record<string, T.Texture>
@@ -52,6 +57,8 @@ export async function loadAssets(progress: (n: number) => void) {
   const assetUrl = (file: string) => import.meta.env.BASE_URL + 'forest/' + file
   const all = keys.map(async key => {
     const texture = await loader.loadAsync(assetUrl(key + '.webp'))
+    // Decode in parallel before the texture reaches the GL thread.
+    await texture.image.decode()
     texture.wrapS = texture.wrapT = T.RepeatWrapping
     texture.anisotropy = ['asphalt', 'surface', 'gravel', 'normal'].includes(key) ? 4 : 1
     maps[key] = texture
@@ -158,15 +165,38 @@ export function shaders(u: Uniforms, t: Maps): Materials {
       tSandstone: t.sandstone,
       tSediment: t.sediment,
     }),
-    land: make(land, {
-      tLitter: t.litter,
-      tRock: t.rock,
-      tGravel: t.gravel,
-      tSand: t.sand,
-      tGranite: t.granite,
-      tCracks: t.cracks,
-    }),
+    land: make(
+      land,
+      {
+        tLitter: t.litter,
+        tRock: t.rock,
+        tGravel: t.gravel,
+        tSand: t.sand,
+        tGranite: t.granite,
+        tCracks: t.cracks,
+      },
+      { YARDS: 1 },
+    ),
     fixtures: make(fixtures, { tSign: t.sign }),
+    homes: make(
+      holiday + '\n' + details,
+      { tGravel: t.gravel, tSky: t.sky, tSprig: t.oak, tPine: t.pine },
+      { LOT_LIGHTS },
+    ),
+    marine: make(details, { tGravel: t.gravel, tSky: t.sky }, { MARINE: 1 }),
+    bulbs: new T.ShaderMaterial({
+      uniforms: u,
+      vertexColors: true,
+      transparent: true,
+      depthWrite: false,
+      blending: T.CustomBlending,
+      blendSrc: T.OneFactor,
+      blendDst: T.OneFactor,
+      blendSrcAlpha: T.ZeroFactor,
+      blendDstAlpha: T.OneFactor,
+      vertexShader: bulbsVertex,
+      fragmentShader: bulbsFragment,
+    }),
     glints: new T.ShaderMaterial({
       uniforms: u,
       vertexColors: true,
@@ -226,6 +256,12 @@ export function shaders(u: Uniforms, t: Maps): Materials {
       pine ? [0.465, 0.525, 0.566] : i === 3 ? [0.71, 0.81, 1.02] : [0.78, 0.91, 0.8],
     )
   }
+  // The distant hillside and plain share the land shader but have no
+  // near-field gardens, so bind a constant in place of that attribute.
+  Object.assign(mats.land.defaultAttributeValues, { yard: [0, 0, 0, 0] })
+  mats.homes.uniforms.uLotLights = { value: new Float32Array(4 * LOT_LIGHTS) }
+  mats.homes.uniforms.uLotColors = { value: new Float32Array(3 * LOT_LIGHTS) }
+  mats.marine.uniforms.uHullFade = { value: 1 }
   return mats
 }
 // Capture an orthographic view of each tree for the outer forest, using the same models

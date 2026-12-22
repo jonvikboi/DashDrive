@@ -1,10 +1,8 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
-export const lampHeights = [0.655, 0.764, 0.6]
-export const lampHalfWidth = 0.619
-export const tailHeights = [0.693, 0.799, 0.645]
-export const tailWidths = [0.606, 0.679, 0.587]
+import { fleet } from './fleet'
+import { commercial } from './commercial'
 const paint = [2, 0, 0],
   projector = [3, 0, 0],
   tail = [4, 0, 0],
@@ -23,7 +21,8 @@ type P = [number, number, number]
 export function model(shape: number) {
   const suv = shape === 1,
     coupe = shape === 2
-  const lift = lampHeights[shape] - 0.655
+  const spec = fleet[shape]
+  const lift = spec.headY - 0.655
   const parts: T.BufferGeometry[] = []
   function add(g: T.BufferGeometry, c: number[], wheel = false) {
     const geom = g.index ? g.toNonIndexed() : g
@@ -62,6 +61,35 @@ export function model(shape: number) {
   function tube(c: number[], path: P[], radius: number) {
     const spline = new T.CatmullRomCurve3(path.map(p => new T.Vector3(...p)))
     add(new T.TubeGeometry(spline, path.length * 2, radius, 5, false), c)
+  }
+  function finish() {
+    const geo = mergeGeometries(parts)!
+    parts.forEach(g => g.dispose())
+    return geo
+  }
+  const indicator = [5, 1, 0],
+    marker = [5, 2, 0]
+  if (spec.heavy) {
+    commercial(
+      shape,
+      { box, add, tube, surface },
+      {
+        paint,
+        projector,
+        tail,
+        stop,
+        centreStop,
+        glass,
+        running,
+        rubber,
+        black,
+        alloy,
+        trim,
+        indicator,
+        marker,
+      },
+    )
+    return finish()
   }
   // Sections from the boot to the bonnet. Two shallow creases catch overhead light.
   const body = [
@@ -170,7 +198,7 @@ export function model(shape: number) {
   }
   // Rounded roof, raked glass and pillars. The crossover has a long rear
   // cabin and the coupe's roof sweeps further down into the hatch.
-  const height = [1.48, 1.688, 1.335][shape]
+  const height = spec.height
   const rear = [-1.235, -1.723, -0.984][shape]
   const front = [0.244, 0.357, 0.13][shape]
   const bottom = [-1.827, -2.005, -1.918][shape]
@@ -257,7 +285,7 @@ export function model(shape: number) {
       return [x, y + h * (t - 0.5) + slant * u, nose(x) + depth]
     })
   }
-  const lamp = lampHeights[shape]
+  const lamp = spec.headY
   const w = suv ? 0.386 : coupe ? 0.29 : 0.376
   const bottomGrille = 0.416 + 0.59 * lift
   fascia(trim, -w, w, (lamp + bottomGrille) * 0.5, lamp - bottomGrille + 0.059, 0.012, 0, 0.14)
@@ -301,7 +329,8 @@ export function model(shape: number) {
     fascia(running, side * 0.41, side * 0.844, lamp + 0.057 - slope * 0.5, 0.019, 0.04, slope)
     if (suv) fascia(running, side * 0.8, side * 0.83, lamp - 0.036, 0.147, 0.042)
     if (coupe) fascia(running, side * 0.425, side * 0.711, lamp - 0.085, 0.014, 0.04, slope * 0.72)
-    fascia([0.58, 0.278, 0.037], side * 0.828, side * 0.852, lamp, 0.086, 0.039, slope)
+    fascia(indicator, side * 0.777, side * 0.852, lamp, 0.087, 0.056, slope)
+    box(indicator, side * 0.945, lamp + 0.06, 1.58, 0.027, 0.063, 0.17)
     fascia(black, side * 0.513, side * 0.827, 0.305 + 0.61 * lift, 0.152, 0.014, 0.025, 0.049)
     for (let j = 0; j < 3; j++)
       fascia(trim, side * 0.546, side * 0.786, 0.268 + 0.61 * lift + j * 0.041, 0.014, 0.018, 0.028)
@@ -314,8 +343,8 @@ export function model(shape: number) {
   // Rear glass, boot shut lines, third brake light and recessed plate.
   // The stop filaments, position lights and dark housings have independent
   // vertex tags but share the original body draw call.
-  const lens = tailHeights[shape],
-    span = tailWidths[shape]
+  const lens = spec.tailY,
+    span = spec.tailX
   const yPlate = (coupe ? 0.438 : 0.511) + lift
   const badge = suv ? 0.702 + lift : lens + 0.012
   const high = suv ? 0.93 : 0.115
@@ -373,6 +402,8 @@ export function model(shape: number) {
       box(stop, xc - 0.014 * side, lens, -2.263, width - 0.092, h - 0.087, 0.017)
       box(alloy, xc - side * (width / 2 - 0.041), lens - h / 2 + 0.025, -2.261, 0.066, 0.041, 0.017)
     }
+    box(indicator, side * (span + width * 0.32), lens + 0.011, -2.282, width * 0.34, 0.047, 0.015)
+    box(indicator, side * 0.935, lens + 0.018, -2.01, 0.021, 0.044, 0.135)
     box([0.49, 0.018, 0.009], 0.69 * side, 0.333 + lift * 0.4, -2.222, 0.138, 0.028, 0.02)
     // Chrome sleeves, dark exhaust bores and wraparound side markers.
     add(
@@ -392,7 +423,5 @@ export function model(shape: number) {
       0.016,
     )
   }
-  const geo = mergeGeometries(parts)!
-  parts.forEach(g => g.dispose())
-  return geo
+  return finish()
 }

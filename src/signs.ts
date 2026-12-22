@@ -15,6 +15,7 @@ const panels = [
 ]
 export const oddSignCount = panels.length
 export const hornSign = 2
+export const HUMPS = 3 + panels.length
 
 // Stable locations survive streaming and reversing. Prefer the outer shoulder
 // of the approaching bend so that the beams rake across the face.
@@ -144,4 +145,22 @@ export function drawOddSigns(g: CanvasRenderingContext2D) {
     }
     g.restore()
   })
+  // The final atlas cell holds a standard hump warning silhouette.
+  g.save()
+  g.translate((HUMPS % cols) * 512 + 256, Math.floor(HUMPS / cols) * 512 + 254)
+  g.save()
+  g.rotate(Math.PI / 4)
+  g.fillStyle = yellow
+  g.beginPath()
+  g.roundRect(-177, -177, 354, 354, 21)
+  g.fill()
+  g.lineWidth = 10
+  g.strokeStyle = ink
+  g.beginPath()
+  g.roundRect(-163, -163, 326, 326, 15)
+  g.stroke()
+  g.restore()
+  g.fillStyle = ink
+  g.fill(new Path2D('M-148 38H-120C-87 38 -79 -59 0 -59C79 -59 87 38 120 38H148V65H-148Z'))
+  g.restore()
 }

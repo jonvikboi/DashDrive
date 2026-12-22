@@ -12,6 +12,7 @@ uniform vec4 uBeacon;
 uniform int uCars;
 uniform vec4 uCarLights[2],uCarDir[2];
 uniform vec3 uCarColor[2];
+uniform float uCarHigh[2];
 
 float sq(float x){return x*x;}
 float sat(float x){return clamp(x,0.,1.);}
@@ -39,21 +40,42 @@ vec3 lampSpace(vec3 p){
   vec3 v=p-uLight;
   return vec3(dot(v,uRight),dot(v,cross(uRight,uDir)),dot(v,uDir));
 }
+// Project each dipped reflector in its own angular coordinates. The
+// left-hand traffic optics lift the verge and dip toward opposing drivers.
+// Feather the shield over a small angle so the step follows hills and walls.
+float dipped(vec3 l,float side){
+  float z=max(0.,l.z);
+  float x=(l.x-.685*side)/(z+.86)-side*.019;
+  float rise=.043*smoothstep(.024,.24,-x);
+  float notch=.012*exp(-sq((x-.365)/.155));
+  float wing=.023*smoothstep(.42,.86,abs(x));
+  float edge=z*(-.013+rise-notch+wing+.0016*side)-.012;
+  float cut=l.y-edge;
+  float blur=.047+.0048*z+.009*z*abs(x);
+  float shield=1.-smoothstep(-blur,blur,cut);
+  float fan=exp(-sq(x/.58)-sq((l.y+.32+.042*z)/(.62+.123*z)));
+  // The filament image is concentrated just below the lip of the shield.
+  float focus=exp(-sq((x+.018)/.139)-sq((cut+.057+.014*z)/(.19+.022*z)));
+  float wash=exp(-sq(x/.31)-sq((l.y+.31+.05*z)/(.42+.068*z)));
+  float veil=exp(-sq(x/.92)-sq(l.y/(.96+.17*z)));
+  return (.88*fan+.69*wash+3.18*focus+.31*veil)*shield+.074*veil;
+}
 float beam(vec3 l){
   if(uBeams<.5 || l.z<-.32)return 0.;
-  float high=step(1.5,uBeams);
   float z=max(l.z,0.);
+  float nearFade=smoothstep(-.32,1.7,l.z);
+  if(uBeams<1.5){
+    return nearFade*.5*(dipped(l,-1.)+dipped(l,1.))/(1.+sq(z/31.));
+  }
   float lx=abs(l.x)-.69;
   float y=l.y+z*.016;
-  float spread=z*(.42-.048*high)+1.30;
+  float spread=z*.372+1.30;
   float flank=1.-smoothstep(.29,1.55,abs(lx)/spread);
-  float cutoff=1.-smoothstep(-.15-.012*z+high*z*.133,.25+.041*z+high*z*.478,y);
-  float core=exp(-sq(lx/(.81+z*.148))-sq((y+.13)/(.69+(.062+.054*high)*z)));
+  float cutoff=1.-smoothstep(-.15+.121*z,.25+.519*z,y);
+  float core=exp(-sq(lx/(.81+z*.148))-sq((y+.13)/(.69+.116*z)));
   float pool=exp(-sq(lx/spread)-sq((y+.32)/(z*.12+.62)));
   float sides=exp(-sq(l.x/(2.7+z*.97))-sq(y/(1.6+z*.27)));
-  float nearFade=smoothstep(-.32,1.7,l.z);
-  float dist=1./(1.+sq(z/(27.+high*27.)));
-  return nearFade*dist*((.303*flank+pool*.47+core*(.69+.934*high))*cutoff+.248*sides);
+  return nearFade*((.303*flank+pool*.47+core*1.624)*cutoff+.248*sides)/(1.+sq(z/54.));
 }
 // One short, outboard-facing beam per front corner. The source positions are
 // fixed to the car in the same coordinate system as the dipped and main beams.
@@ -120,10 +142,11 @@ vec3 visitor(vec3 p){
     // Two dipped beams. The beam cut-off and width follow the car's grade and yaw.
     float x=abs(dot(d.xz,vec2(dir.z,-dir.x)))-uCarDir[i].w;
     float y=d.y-z*dir.y;
-    float dip=1.-smoothstep(.01-.019*z,.37+.04*z,y);
+    float high=uCarHigh[i];
+    float dip=1.-smoothstep(.01+(.092*high-.019)*z,.37+(.046+.19*high)*z,y);
     float lamps=exp(-sq(x/(.55+z*.148))-sq((y+.48)/(.58+z*.074)));
     float fringe=exp(-sq(x/(1.26+z*.43))-sq(y/(1.3+z*.17)));
-    float power=smoothstep(0.,1.6,z)*(1.-smoothstep(43.,73.,z))/(1.+sq(z/17.));
+    float power=smoothstep(0.,1.6,z)*(1.-smoothstep(43.+high*11.,73.,z))/(1.+sq(z/(17.+12.*high)));
     light+=uCarColor[i]*uCarLights[i].w*(1.88*lamps*dip+.66*fringe*(.18+.82*dip))*power;
   }
   return light;

@@ -1,9 +1,12 @@
 import type { Simulation } from './sim'
+import { durations, strikeWave, trafficAudio } from './acoustics'
 import { clamp } from './route'
 
 export class Sound {
   private context?: AudioContext
   private node?: AudioWorkletNode
+  private mix?: DynamicsCompressorNode
+  private impacts = new Map<keyof typeof durations, AudioBuffer>()
   private volume?: GainNode
   private previousRelay = 0
   private relayAudio: AudioBuffer[] = []
@@ -36,7 +39,7 @@ export class Sound {
       this.node = new AudioWorkletNode(ctx, 'motor', { numberOfOutputs: 1, outputChannelCount: [2] })
       this.volume = ctx.createGain()
       this.volume.gain.value = 0
-      const compressor = ctx.createDynamicsCompressor()
+      const compressor = (this.mix = ctx.createDynamicsCompressor())
       compressor.threshold.value = -13
       compressor.ratio.value = 4
       compressor.attack.value = 0.006
@@ -47,6 +50,44 @@ export class Sound {
       this.silent = true
       console.warn('Audio unavailable', e)
     }
+  }
+  private strike(kind: keyof typeof durations, gain: number, pan: number, at: number, pitch: number) {
+    const ctx = this.context!
+    let clip = this.impacts.get(kind)
+    if (!clip) {
+      clip = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * durations[kind]), ctx.sampleRate)
+      strikeWave(kind, clip.getChannelData(0), ctx.sampleRate)
+      this.impacts.set(kind, clip)
+    }
+    const source = ctx.createBufferSource(),
+      amp = ctx.createGain(),
+      stereo = ctx.createStereoPanner()
+    source.buffer = clip
+    source.playbackRate.value = pitch * (0.961 + Math.random() * 0.078)
+    amp.gain.value = gain
+    stereo.pan.value = pan
+    source.connect(amp).connect(stereo).connect(this.mix!)
+    source.start(at)
+  }
+  private road(s: Simulation) {
+    const hits = s.suspension.hits
+    if (!hits.length) return
+    const first = hits[0].time
+    const now = this.context!.currentTime
+    for (const hit of hits) {
+      if (s.time - hit.time > 0.2 || hit.force < 0.014) continue
+      const stud = hit.kind === 'stud'
+      const gain = stud ? 0.56 : hit.kind === 'bump' ? 0.84 : 0.7
+      // Preserve axle timing when a low frame rate batches multiple hits.
+      this.strike(
+        hit.kind,
+        gain * hit.force,
+        hit.side * (stud ? 0.53 : 0.38),
+        now + Math.max(0, hit.time - first),
+        (hit.axle > 0 ? 1.026 : 0.921) * (0.89 + 0.21 * hit.force),
+      )
+    }
+    hits.length = 0
   }
   private click(freq: number, length: number, gain: number, decay = 0.55, delay = 0) {
     const c = this.context!,
@@ -117,7 +158,10 @@ export class Sound {
   update(s: Simulation, paused: boolean) {
     const node = this.node,
       c = this.context
-    if (!node || !c || !this.volume) return
+    if (!node || !c || !this.volume) {
+      s.suspension.hits.length = 0
+      return
+    }
     const gain = paused || this.silent ? 0 : this.level
     this.volume.gain.setTargetAtTime(gain, c.currentTime, 0.028)
     const relay = s.blinking ? s.indicators : 0
@@ -130,7 +174,11 @@ export class Sound {
       this.click(116, 0.11, 0.27, 0.35)
       this.click(370, 0.042, 0.048)
     }
-    if (s.impact > this.lastHit) this.click(136, 0.34, 0.86, 0.24)
+    if (!gain) s.suspension.hits.length = 0
+    else {
+      if (s.impact > this.lastHit) this.strike('crash', 0.62 + 1.19 * s.shake, 0, c.currentTime, 0.99)
+      this.road(s)
+    }
     if (this.wiper !== s.wipe > 0.932) this.click(160, 0.07, 0.12, 0.44)
     if (this.lastThunder !== s.events.strikes) {
       this.thunder()
@@ -143,37 +191,22 @@ export class Sound {
     this.previousRelay = relay
     if (c.currentTime - this.cadence < 0.016) return
     this.cadence = c.currentTime
-    // Blend tyre rushes by closing speed and side, including a left-side
-    // pass while another car is approaching on the right.
-    let rush = 0,
-      balance = 0
-    for (const flow of [s.traffic.cars, s.outbound.cars]) {
-      for (const car of flow) {
-        const dx = (car.s - s.s) * s.frame.len
-        const relative = flow === s.traffic.cars ? car.speed + s.speed : car.speed - s.speed
-        const energy = clamp(0.06 + Math.abs(relative) / 37) / (1 + (dx * dx) / 68)
-        rush += energy
-        balance += energy * clamp((car.lateral - s.lateral) / 3.35, -1, 1) * clamp(1 - Math.abs(dx) / 22)
-      }
-    }
     node.port.postMessage({
+      signalLost: s.signalLost,
       rpm: s.rpm,
-      load: s.throttle,
+      load: s.engineLoad,
       v: Math.abs(s.speed),
       rain: s.events.rain,
       surf: s.frame.region.coast ** 2 * (1 - 0.64 * clamp(Math.abs(s.speed) / 40)),
       bumps: s.roughness,
       starter: s.starter > 0 ? 1 : 0,
       impact: s.shake,
-      skid:
-        clamp((s.handbrake ? 0.65 : 0) + Math.abs(s.slip) * 3.6 + Math.max(0, Math.abs(s.sideG) - 0.75)) *
-        clamp(Math.abs(s.speed) / 10),
+      skid: clamp(s.skid + Math.max(0, Math.abs(s.sideG) - 0.75)) * clamp(Math.abs(s.speed) / 10),
       horn: +s.horn,
       reply: s.reply,
       siren: +s.police.siren,
       wipe: Math.sin(s.wipe * Math.PI),
-      pass: (1 + 0.54 * s.events.rain) * Math.min(1.3, rush),
-      pan: balance / Math.max(0.001, rush),
+      traffic: trafficAudio(s),
     })
   }
   pause() {

@@ -1,6 +1,8 @@
 uniform sampler2D tShore,tFoam,tRipples,tSky;
 uniform vec3 uSun;
 uniform mat4 projectionMatrix;
+uniform int uWakeCount;
+uniform vec4 uWake[6],uKeel[6];
 
 varying vec3 vSea,vNormal;
 varying float vBreaking,vCrest;
@@ -53,6 +55,34 @@ void main(){
   float lace=smoothstep(.44,.87,eddy*.41+fine*.59+.112*wash+.082*wind.x);
   foam=max(foam,lace*(.11+.58*edge+.37*vBreaking));
   foam*=1.-smoothstep(168.,310.,distanceToEye);
+  // Construct wakes in the moving hull's frame on the displaced water.
+  // The bow parts a pair of diverging waves, then prop wash fills the
+  // trough at the stern. Bend the tail to follow the recent course.
+  float keelShadow=0.;
+  for(int i=0;i<6;i++){
+    if(i>=uWakeCount)break;
+    vec4 hull=uWake[i], keel=uKeel[i];
+    vec2 q=xz-hull.xy;
+    float aft=-dot(q,hull.zw), halfLength=keel.x*.5;
+    float span=keel.y*.5, trail=keel.x>20.?127.:53.;
+    if(aft < -halfLength-2. || aft > trail+halfLength)continue;
+    float s=max(aft,0.);
+    float across=abs(dot(q,vec2(hull.w,-hull.z))-.5*keel.w*sign(hull.w)*s*s);
+    float bow=aft+halfLength;
+    float prop=max(0.,aft-halfLength);
+    float center=span*smoothstep(-1.,halfLength*.57,bow);
+    float outline=smoothstep(-1.,1.,bow)*(1.-smoothstep(halfLength*.72,halfLength+span,aft));
+    keelShadow=max(keelShadow,outline*(1.-smoothstep(center*.74,center+1.8,across))*keel.z);
+    float width=center+max(0.,bow-halfLength*.61)*(keel.x>20.?.112:.218);
+    float broken=(eddy-.46)*1.18+(fine-.48)*.71+vCrest*.36;
+    float rim=abs(across-width+broken);
+    float crest=1.-smoothstep(.16,span*.42+.58+.043*prop,rim);
+    float spray=1.-smoothstep(0.,span*1.6+.142*prop,across+broken);
+    float trailFade=1.-smoothstep(0.,trail,prop);
+    float wake=crest*(.78+.33*froth)+spray*smoothstep(halfLength-1.,halfLength+1.,aft)*(.59+.74*froth);
+    foam=max(foam,clamp(wake,0.,1.)*trailFade*keel.z*smoothstep(-1.,1.,bow));
+  }
+  color*=1.-.58*keelShadow;
   vec3 sunColor=mix(vec3(1.,.988,.88),vec3(1.,.63,.35),twilight);
   float ndl=max(0.,dot(n,uSun));
   vec3 white=mix(vec3(.71,.854,.887),vec3(1.09,1.11,1.09),.58*froth+.4*ndl);

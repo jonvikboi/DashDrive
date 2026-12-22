@@ -2,12 +2,34 @@ varying vec2 vUv;
 varying vec3 vP, vN, vC;
 varying float vShade,vFade;
 uniform vec3 uViewer;
+#ifdef LOT_LIGHTS
+  varying vec3 vSection;
+#endif
+#ifdef YARDS
+  attribute vec4 yard;
+  varying vec4 vYard;
+#endif
 uniform float uTime;
 
 void main(){
   vUv=uv;
   vC=color;
+  #ifdef LOT_LIGHTS
+    vSection=position;
+  #endif
+  #ifdef YARDS
+    vYard=yard;
+  #endif
   vec3 p=position, n=normal;
+  #ifdef LOT_LIGHTS
+    // Lightweight hanging cloth follows the wind at the hem. Its pin
+    // stays attached to the beam in both colour and shadow passes.
+    if(floor(color.r)==27.){
+      float hem=1.-uv.y;
+      p.x+=.094*hem*hem*sin(position.z*.73+uTime*2.1);
+      p.z+=.055*hem*cos(position.x+uTime*1.72);
+    }
+  #endif
   vShade=1.;
   vFade=-1.;
   #ifdef USE_INSTANCING

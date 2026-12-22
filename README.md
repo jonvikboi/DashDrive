@@ -2,7 +2,7 @@
 
 An endless browser driving simulator seen through a dashcam. Follow the glow of roadside reflectors through a midnight forest, overtake traffic in Red Canyon, or switch on cruise control and watch the waves along the Pacific Coast.
 
-[Quick start](#quick-start) · [Controls](#handling-and-drifting) · [Dashboard figures](#dashboard-figures) · [Deploy to Vercel](VERCEL.md) · [Development](#develop)
+[Quick start](#quick-start) · [Controls](#handling-and-drifting) · [Holiday lights](#holiday-lights) · [Dashboard figures](#dashboard-figures) · [Deploy to Vercel](VERCEL.md) · [Development](#develop)
 
 ![Night drive through Pine Forest with twin brake-light reflections on wet asphalt](docs/pine-forest.jpg)
 
@@ -21,11 +21,13 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite, usually [localhost on port 5173](http://127.0.0.1:5173/). The engine is running, the high beams are on and the wipers are automatic. Press **W** to drive or **C** to let cruise control take the first bend.
+Open the URL printed by Vite, usually [localhost on port 5173](http://127.0.0.1:5173/). The speedometer sweeps to 320 km/h as the road loads. The two panels slide sideways once the first frame is ready. With reduced motion enabled on your device, the game skips the sweep and slide.
+
+The engine is running, the high beams are on and the wipers are automatic. Press **W** to drive or **C** to let cruise control take the first bend.
 
 | Try a drive | What to look for |
 | --- | --- |
-| [Forest in the rain](http://127.0.0.1:5173/?road=forest&sky=midnight&weather=rain&toy=ghost) | Brake lights stretch into two red reflections as traffic slows for a corner. |
+| [Forest in the rain](http://127.0.0.1:5173/?road=forest&sky=midnight&weather=rain&lights=low&toy=ghost) | Brake lights stretch into two red reflections as traffic slows for a corner. |
 | [Canyon at midday](http://127.0.0.1:5173/?road=canyon&sky=midday&toy=deadpool) | Tap Deadpool to test his three springs, then try a high-speed pass. |
 | [Coast at sunset](http://127.0.0.1:5173/?road=coast&sky=sunset&toy=raccoon) | Follow the cliff road as the surf breaks below and traffic switches its lights on. |
 
@@ -35,17 +37,47 @@ For an offline copy, run `npm run portable` and open **portable/DashDrive.html**
 
 ## Driving
 
-Use **A** and **D** to steer, **S** to brake and **R** to recover. You control the wheel through every bend in manual mode. **C** turns on cruise control, which steers in the left lane and slows for bends. Cruise uses your current speed as its target, or 60 km/h if you start below 10 km/h. Steer, use either pedal, pull the handbrake or press **C** again to take over.
+Use **A** and **D** to steer, **S** to brake and **R** to recover. You control the wheel through every bend in manual mode. **C** turns on cruise control, which steers in the left lane and slows for bends, bumps and humps. Cruise uses your current speed as its target, or 60 km/h if you start below 10 km/h. Steer, use either pedal, pull the handbrake or press **C** again to take over.
 
 You can press **C** while holding **W**, then release **W**. A fresh press of **W** returns control to you.
 
 Slower vehicles keep left. Move into the right lane when it is clear, then steer back left once the whole car is past. Clean passes appear in the pause menu. Cruise matches the speed of the car in front and resumes the set speed when the lane clears. Take the wheel to overtake.
+
+Oncoming drivers flash their high beams in short, uneven bursts and sound the horn if you stay in their path. They may brake and move towards the verge. Allow extra room when passing a long coach or box truck.
+
+A hard rear impact transfers speed into the vehicle ahead. A head-on hit can knock you backwards, especially against a truck or coach. Both vehicles roll out under braking. You can steer through the slowdown. If you held the accelerator through the hit, steer clear or release it and press again to drive. Only the damaged traffic vehicle smokes and flashes its hazards. Once it stops, it stays solid. Hold **S** to back away or press **R** for manual recovery. A gentle tap costs speed and cancels a clean pass.
+
+Watch for the yellow hump sign and white approach arrows. Broad striped humps give a longer suspension movement than the short black-and-yellow bumps. Each axle makes a separate sound as it crosses. The raised reflectors beside the centre and edge lines click under individual tyres.
+
+On open shoulders you can steer back from up to 7.35 metres either side of the road centre. Stay beyond that limit for more than 0.42 seconds and the dashcam cuts to static for 0.38 seconds as the car returns to the left lane at a stop. Guardrails still stop you where they border the road. Press **R** to return manually.
 
 Press **Esc** for controls, trip information and settings. Try **Settings → Weather now → Thunderstorm** to see rain and lightning. **T** cycles through sky presets.
 
 ### Choose a road
 
 **Road trip** starts in the forest. Keep driving to reach the open canyon, the cliffside highway and then another stretch of forest. Each landscape lasts roughly two kilometres, with gradual transitions over the last half kilometre. The next lap generates new bends and scenery.
+
+- **Pine Forest** and **Red Canyon** have homes on both sides of the road. Look for the different gables, garage doors, fenced gardens and paved driveways. Each address keeps its layout when you reverse.
+- **Pacific Coast** has raised houses on the right, with glass living rooms, timber terraces and an occasional pool. On the left, speedboats leave wakes near shore while freighters and ferries follow a deeper channel. Try the first bend at sunset to see the pool and house lights come on.
+
+| Pine Forest at midday | Red Canyon at dusk |
+| --- | --- |
+| ![A blue gabled house, white picket fence and open driveway](docs/pine-home.jpg) | ![Warm lights over the porch and garage as the moon rises](docs/canyon-evening.jpg) |
+| **Pacific Coast offshore** | **Pacific Coast at sunset** |
+| ![Two speedboats passing a container ship off the cliffs](docs/ocean-traffic.jpg) | ![A raised glass beach house with a pool and timber deck](docs/coastal-home.jpg) |
+
+The camera is angled sideways for these close-ups. You can drive on the road and shoulders. The houses and boats are part of the scenery.
+
+### Holiday lights
+
+Press **X** to cycle through **Off → Christmas → Halloween → Off**, or choose **Esc → Settings → House decor**. The game remembers your selection in this browser. The same houses stay in place when you switch.
+
+| [Christmas in Pine Forest](http://127.0.0.1:5173/?road=forest&sky=midnight&decor=christmas&lights=low) | [Halloween in Red Canyon](http://127.0.0.1:5173/?road=canyon&sky=sunset&decor=halloween) |
+| --- | --- |
+| ![Snowman, candy canes and a lit fir next to a decorated porch](docs/christmas.jpg) | ![A giant skeleton, spider, ghosts and glowing pumpkins outside a house](docs/halloween.jpg) |
+| Neighbouring bulbs take turns lighting up along the roof, fence and tree. Look for blinking stars, wreaths and wrapped presents. | Orange and purple lights flicker in uneven bursts. Watch the porch ghosts sway and the skeleton’s eyes blink. |
+
+### Drive links
 
 Press **G** to jump between drives, or open **Esc → Roads**. Picking a single landscape keeps you there indefinitely. Switching roads puts you in the left lane at the beginning of that road. Trip distance, the sky and weather are preserved. Cruise retains its speed setting and slows for the first bend if needed.
 
@@ -56,7 +88,9 @@ Combine launch options to share a drive. For example, `/?road=coast&sky=overcast
 | `road` | `trip`, `forest`, `canyon`, `coast` |
 | `sky` | `midnight`, `midday`, `overcast`, `sunset` |
 | `weather` | `rain`, `storm` |
+| `lights` | `off`, `low`, `high` (default) |
 | `toy` | `ghost`, `deadpool`, `raccoon`, `off` |
+| `decor` | `off`, `christmas`, `halloween` |
 
 ### Dashboard figures
 
@@ -72,16 +106,16 @@ Drag to rotate, scroll or pinch to zoom and tap the toy or press **Bobble** to t
 
 ### Handling and drifting
 
-**Arcade** is the default. It turns in faster, has more grip at speed and shifts more quickly. Pick **Esc → Settings → Handling → Classic** for the earlier steering and drift response. Both keep manual steering fully in your hands. **Steering response** changes how much the wheels turn for your input.
+**Arcade** is the default. It turns in faster, carries more grip at speed and shifts more quickly. Choose **Esc → Settings → Handling → Classic** for slower steering response and more gradual breakaway. **Steering response** changes how much the front wheels turn.
 
-Try the first left bend at Pine Forest at about 60 km/h. Steer with **A**, briefly tap **Space** and release it. Keep a little throttle and hold the turn to sustain the slide. Ease off the steering or briefly steer the other way to catch it. In Arcade, even a short tap gives the rear tyres time to break loose. In Classic, hold the handbrake for about a quarter second. At parking speed, in reverse or with the wheel straight the handbrake slows the car. Steering or pulling the handbrake disengages cruise.
+Try the first left bend in Pine Forest at about 60 km/h. Steer with **A**, hold **Space** for about a third of a second and release it as the rear starts to swing out. A longer pull increases the angle. Feed in a little throttle to hold the slide, then ease off or steer briefly in the opposite direction to catch it. Leave more room in the rain. A quick tap makes only a small correction. At parking speed, in reverse or with the wheel straight the handbrake slows the car. Steering or pulling the handbrake disengages cruise.
 
 | Keyboard | Standard gamepad | Action |
 | --- | --- | --- |
 | W / ↑ | RT | Accelerate |
 | S / ↓ | LT | Brake, then hold when stopped to reverse |
 | A, D / ←, → | Left stick | Steer |
-| Space | A | Handbrake, or tap while cornering to drift |
+| Space | A | Handbrake, hold briefly while turning to start a drift |
 | G | Hold View and press D-pad right | Change road |
 | C | Y | Toggle cruise with automatic steering and speed control |
 | R | B | Stop, restart and return to the left lane |
@@ -96,6 +130,7 @@ Try the first left bend at Pine Forest at about 60 km/h. Steer with **A**, brief
 | Z | D-pad left | Cycle wipers through automatic, continuous and off |
 | H | Left stick click | Hold the horn |
 | T | D-pad right | Advance through Midnight → Midday → Overcast → Sunset → Midnight |
+| X | | Switch house decor between Off, Christmas and Halloween |
 | M | | Mute or restore sound |
 | F | | Toggle fullscreen |
 | U | | Keep only the bottom dashcam stamp and any touch controls |
@@ -110,13 +145,13 @@ On a phone or tablet, use landscape orientation and the onscreen steering and pe
 - The timestamp uses the device's local date and time. Coordinates track the simulated car in degrees and decimal minutes, starting from the reference fix. The game never requests your location or camera. The REC light and timer simulate a dashcam display.
 - The sky follows an 18-minute loop. Sunrise unfolds naturally between Midnight and Midday. Only Midnight, Midday, Overcast and Sunset are selectable. Freeze the sky at any point by disabling the automatic cycle in Settings.
 - Set **Oncoming traffic** and **Same direction** independently to Off, Light, Normal or Busy. To practise passing, try Red Canyon with **Same direction** set to Busy and **Oncoming traffic** set to Light.
-- Traffic switches its headlights and running lights off at dawn and back on at sunset. **L** controls your own lamps independently. Watch the two rear lights and high centre light brighten as drivers slow for corners, including in daylight. Rain and standing water stretch their reflections across the asphalt.
+- Traffic switches its headlights and running lights off at dawn and back on at sunset. **L** controls your own lamps independently. From the starting high beams, press **L** twice to select low beams. Each lamp casts a curved cutoff, with a brighter central patch and extra reach over the left verge. Watch the two rear lights and high centre light brighten as drivers slow for corners, including in daylight. Rain and standing water stretch their reflections across the asphalt.
 - Lens softness, colour, noise and exposure apply across the cabin and scenery. The hood and dashboard stay steady during high-speed motion blur, and passing lights catch the dashboard figure.
 - Watch for eight unusual warning signs. Pointing the headlights at the reflective yellow panels makes them glow. One sign has an opinion about the horn.
 - Every 5–10 minutes of driving, a shower, thunderstorm, fog bank or roadside assistance vehicle can appear. Each draw excludes the last encounter. The countdown stops while paused or parked. A manual weather preview starts a new countdown.
 - Wet asphalt reduces grip and dries gradually. Storms have heavier rain, irregular lightning and delayed thunder. Wind and speed shape the rain outside. Drops on the curved glass run down at low speeds and up in fast airflow. Wipers clear the areas swept by the blades.
 - In **Esc → Settings**, **Dashcam look** adjusts the muted colors, smoked windshield, lens curvature and softer edges. **VHS grain** controls the moving noise and faint scan lines separately. The defaults are 78% and 23%. Both go down to zero. **Headlight bloom** controls light scatter. Your choices are saved in this browser when local storage is available.
-- A short simulated exposure starts to blur nearby surfaces above 76 km/h. Blur follows travel direction during a drift. Distant scenery, the hood and the timestamp stay clear. Switch off **Camera motion** to disable speed blur and rolling shutter and reduce vibration.
+- **Motion blur** in **Esc → Settings** starts at 45%. It builds gradually above 76 km/h and follows travel and rotation through a drift. The dashboard, hood and timestamp stay sharp. Set the slider to zero to keep the other camera effects, or switch off **Camera motion** to also disable rolling shutter and reduce vibration.
 - Automatic graphics varies resolution and vegetation detail with measured frame time. Five consecutive frames below 15 fps trigger a faster reduction in detail. Sustained fast frames restore quality gradually. Shadows update every rendered frame across all quality levels. Balanced and High include screen-space reflections. Brake-light reflections on wet pavement work at all three levels.
 
 ## Develop
@@ -145,8 +180,10 @@ Use `npm.cmd` if Windows blocks `npm.ps1`. For hosting, [follow the Vercel guide
 | `npm run test:camera` | Check lens settings, grain, color, and depth-based speed blur at all three detail levels |
 | `npm run test:optics` | Measure road illumination, glare, police lighting, bloom and the four sky presets in WebGL |
 | `npm run test:traffic` | Check brake lamps and wet reflections at all three graphics levels, the dashboard spring and touch layout |
+| `npm run test:encounters` | Measure the low-beam cutoff, warning flashes, hazards and smoke, then check horn, tyre and impact audio in Chrome |
 | `npm run test:shadows` | Check moving shadows with the player parked at each graphics level |
-| `npm run test:biomes` | Check the road selector, drifting, moving water and oncoming car lights in the browser |
+| `npm run test:biomes` | Check road selection, drift, houses, lit windows, waves, boats, wakes and traffic lights in Chrome |
+| `npm run test:seasonal` | Check the loading animation, house settings, lighting batches and off-road static in Chrome |
 | `npm run test:streaming` | Compare WebGL frames before and after road, terrain and floating-origin boundaries |
 | `npm run previews` | Regenerate the three road thumbnails from actual in-game views |
 | `npm run test:drive` | Run cruise in a real browser with no steering input until 26 seconds after the first scheduled event. Allow up to 11 minutes |
@@ -156,16 +193,20 @@ Set `BROWSER_CHANNEL=msedge` to run the browser tests with Microsoft Edge. Test 
 
 ## Implementation
 
+- `src/loading.ts` displays the speedometer while the engine loads. A temporary worker animates the gauge, fire and sparks on supported browsers. The doors split the final image and release their canvases after the reveal.
+- `src/holiday.ts` builds decorations in the coordinate system of each property. The strings use a single point batch per decorated home. A vertex shader animates the bulbs from the simulation clock, so pausing also freezes the display.
 - `src/sim.ts` advances the car, signals, wipers and weather at 120 Hz. The drivetrain uses automatic shifts, speed-dependent steering, slip and wet grip. This is a driving game with simplified vehicle physics.
-- `src/route.ts` and `src/world.ts` stream a deterministic road in 32-metre sections. Nearby 3D trees transition to distant canopy images rendered from the same meshes. A worker prepares 512-metre landscape blocks and shoreline maps ahead of the car. The main thread can build a missing block synchronously after a jump. Objects fade out with distance and the horizon fog matches across terrain, sky and water.
-- `src/coast.ts`, `src/shore.ts` and the ocean shaders animate seven crossing Gerstner waves with wavelength-dependent speeds. Surface displacement, crest compression, wind ripples and the depth field around rocks drive the visible surf. This is a real-time approximation of ocean motion. Breaking foam is procedural and the game does not solve full fluid dynamics. Balanced and High add reflections of visible rocks.
-- `src/oncoming.ts` and `src/outbound.ts` schedule independent streams of traffic. Drivers in the left lane plan their speed from curvature ahead and the distance to the next vehicle. `src/traffic.ts` draws three original body styles from `src/vehicle.ts`. The road shader models two nearby pairs of rear lamps and breaks up the reflections with road texture. `src/signs.ts` contains the illustrated signs and `src/lightbar.ts` drives the lightbar pulses.
+- `src/route.ts` and `src/world.ts` stream a deterministic road in 32-metre sections. Nearby 3D trees transition to distant canopy images rendered from the same meshes. A worker prepares 512-metre landscape blocks, house meshes and shoreline maps ahead of the car. The main thread can build a missing block synchronously after a jump. Objects fade out with distance and the horizon fog matches across terrain, sky and water.
+- `src/plots.ts` plans lots and grades the terrain. `src/houses.ts` builds a single indexed mesh per address. Each property shares its entrance and setback with the guardrails, sign placement and foliage. The same lighting and shadow passes cover the road and the buildings.
+- `src/coast.ts`, `src/shore.ts` and the ocean shaders animate seven crossing Gerstner waves. `src/navigation.ts` samples the same swell under the hulls in `src/marine.ts`. The ocean shader draws bow waves and prop wash from the vessels’ positions. Balanced and High add screen-space reflections to the sea and swimming pools.
+- `src/oncoming.ts` and `src/outbound.ts` manage traffic. `src/fleet.ts` shares vehicle masses and dimensions. `src/impact.ts` resolves impacts using relative velocity, mass and a small rebound, then applies rolling resistance and wet braking. `src/vehicle.ts` and `src/commercial.ts` build the sedan, crossover, coupé, box truck and coach. Each vehicle uses a merged body mesh with moving wheels. Disabled vehicles add a single instanced smoke draw and pulse their indicators.
+- `src/pavement.ts` defines the shape and placement of bumps, humps and studs. It checks the path of each tyre at 120 Hz and feeds the suspension, lamps, camera, dashboard figure and stereo sounds. `src/world.ts` builds the matching geometry. `src/signs.ts` draws the warnings and `src/lightbar.ts` drives the police light patterns.
 - `src/mascot.ts` builds the racing raccoon and supplies geometry helpers. `src/ghost.ts` and `src/ghost-mask.ts` make the vinyl Ghost figure from the supplied front photograph. The back and hidden surfaces are inferred. `src/deadpool.ts` reads the prepared model's neck and arm joints. `src/bobble.ts` advances the damped springs at 120 Hz. `src/dashboard.ts` renders only the selected figure in two draw calls. Lens effects and bloom run after compositing the entire cabin.
 - `src/render.ts` runs Three.js and WebGL 2. `src/bloom.ts` adapts the [Babylon.js bloom shaders](https://doc.babylonjs.com/features/featuresDeepDive/postProcesses/defaultRenderingPipeline) to the same graphics context. The highlight mask feeds two sizes of Gaussian blur. Headlights and both indicator lamps project light onto the scene before bloom.
 - The main light casts dynamic shadows using a filtered depth map, updated every frame. At night, headlights cast shadows from a shared central projection. Sunlight uses a stable orthographic projection. Quality settings scale the resolution and the detail of small foliage.
 - `src/rain.ts` renders depth-tested rain streaks in a single instanced draw. `src/shaders/tape.frag` uses the depth buffer and camera-space velocity to estimate travel during a short exposure. It composites reflections, motion blur, raindrops, wipers and the cabin into one exposure. Screen-space reflections can only show objects visible in the camera.
 - Bloom and `src/shaders/sensor.frag` process the whole exposure. Focus falls off toward the edges and on objects close to the lens. Bodywork, the dashboard and the bobblehead share the road's colour response, chromatic aberration, horizontal jitter and grain. The camera stamp is drawn last.
-- `src/motor.js` and `src/sound.ts` synthesize engine, tyres, weather, switches, siren, coastal surf and passing traffic with Web Audio.
+- `src/motor.js`, `src/acoustics.ts` and `src/sound.ts` synthesize the engine, tyres, impacts, weather, switches, siren and surf with Web Audio. Traffic has separate engine and horn pitches, stereo placement, and Doppler shifts from the speed of approach.
 
 ## Models and credits
 

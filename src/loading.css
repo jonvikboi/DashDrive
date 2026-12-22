@@ -1,0 +1,125 @@
+#loading {
+  z-index: 2;
+  overflow: hidden;
+  background: #080b10;
+  isolation: isolate;
+}
+#loading canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#loading .init {
+  position: absolute;
+  top: 50%;
+  width: 100%;
+  transform: translateY(-50%);
+  text-align: center;
+  font: 15px var(--mono);
+  color: #b4c1cc;
+}
+.init strong {
+  font:
+    italic 950 clamp(28px, 6vw, 9vh) Inter,
+    Arial,
+    sans-serif;
+  letter-spacing: -0.055em;
+  color: #fff;
+  text-transform: uppercase;
+}
+.init span {
+  color: #ff4725;
+}
+.init p {
+  margin: 1em auto;
+  max-width: min(84vw, 420px);
+}
+#loading.live .init {
+  clip-path: inset(100%);
+}
+#loading .door {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  display: none;
+  width: 50%;
+  transform-origin: center;
+  box-shadow: 0 0 27px 8px #000b;
+  will-change: transform;
+}
+#loading .port {
+  left: 0;
+}
+#loading .starboard {
+  right: 0;
+}
+#loading .door::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  width: clamp(10px, 1.17vw, 24px);
+  right: 0;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 3%, #0008 3.05% 3.19%, transparent 3.3% 6.4%),
+    linear-gradient(90deg, #050709, #464951 9%, #13161c 32%, #04080a 65%, #555961 82%, #110f13);
+  border-right: 1px solid #ff7242;
+  box-shadow: 1px 0 11px #ff3c07ae;
+}
+#loading .door::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  right: 2px;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  color: #ffe6bc;
+  background: linear-gradient(
+    180deg,
+    transparent 10%,
+    currentColor 10% 28%,
+    transparent 28% 45%,
+    currentColor 45% 55%,
+    transparent 55% 72%,
+    currentColor 72% 90%,
+    transparent 90%
+  );
+  filter: drop-shadow(0 0 4px #ff3300);
+}
+#loading .starboard::after {
+  left: 0;
+  transform: scaleX(-1);
+}
+#loading .starboard::before {
+  left: 2px;
+}
+#loading.open {
+  background: transparent;
+}
+#loading.open #ignition {
+  visibility: hidden;
+}
+#loading.open .door {
+  display: block;
+}
+/* Hold the entire speed readout briefly before the locks illuminate. */
+#loading.open .door::before,
+#loading.open .door::after {
+  animation: unseal 0.12s 0.15s ease-out both;
+}
+@keyframes unseal {
+  from {
+    opacity: 0;
+    clip-path: inset(48% 0);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(-8px);
+  }
+}
+#loading.done {
+  display: none;
+}
+#loading.failed canvas {
+  visibility: hidden;
+}

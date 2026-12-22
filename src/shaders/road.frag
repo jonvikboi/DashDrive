@@ -1,7 +1,9 @@
 uniform sampler2D tTar, tNormal, tSurface, tGravel;
 uniform int uTailCount;
 uniform vec4 uTails[2],uTailDir[2];
-uniform float uTailBeam[2];
+uniform float uTailBeam[2],uTailLength[2];
+uniform int uWarningCount;
+uniform vec4 uWarnings[2],uWarningDir[2];
 float strip(float x,float range){
   float aa=max(fwidth(x)*.55,.002);
   return 1.-smoothstep(range-aa,range+aa,abs(x));
@@ -95,7 +97,7 @@ void main(){
     float side=abs(dot(delta.xz,vec2(dir.z,-dir.x)));
     if(back<0.){
       // Dipped lamps pick out the next patch of pavement ahead of the car.
-      float z=-back-4.42;
+      float z=-back-uTailLength[i];
       if(z>0.&&z<46.&&uTailBeam[i]>0.){
         float beam=exp(-sq((side-.62)/(.73+z*.171))-sq((delta.y+z*dir.y-.52)/(.6+z*.08)));
         float throwLight=smoothstep(0.,2.,z)*(1.-smoothstep(21.,46.,z))/(1.+sq(z/15.));
@@ -129,6 +131,21 @@ void main(){
       }
     }
     color+=vec3(1.,.015,.019)*uTails[i].w*(trail+.16*spill*(.23+wet))*(1.-gravel);
+  }
+  // Parked hazards illuminate the two corners nearest the driver. Keep
+  // diffuse spill short and break up the wet reflection on the aggregate.
+  for(int i=0;i<2;i++){
+    if(i>=uWarningCount)break;
+    vec3 delta=uWarnings[i].xyz-vP;
+    vec3 dir=uWarningDir[i].xyz;
+    float path=-dot(delta.xz,eye.xz);
+    if(path<-.45 || path>17.)continue;
+    float span=uWarningDir[i].w;
+    float side=abs(dot(delta.xz,vec2(dir.z,-dir.x)))-span;
+    float spill=exp(-sq(side/.53)-sq(dot(delta,dir)/1.47));
+    float across=abs(dot(delta.xz,vec2(eye.z,-eye.x)))-span*abs(dot(dir.xz,eye.xz));
+    float trace=exp(-sq((across+tex.x*.085)/(.123+.013*path)))*smoothstep(.1,.84,path)*(1.-smoothstep(2.,17.,path));
+    color+=vec3(1.,.324,.021)*uWarnings[i].w*(.26*spill+trace*(.12*wet+.81*pool)*scratch)*(1.-.63*uDay);
   }
   gl_FragColor=vec4(mist(color,l),1.-pool);
 }

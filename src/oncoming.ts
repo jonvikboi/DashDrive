@@ -1,4 +1,17 @@
-import { road, smooth, type Route } from './route'
+import { clamp, damp, road, smooth, type Route } from './route'
+import { clearance, fleet, pickShape, separation } from './fleet'
+import { rampSpeed } from './pavement'
+import { coastWreck, emergencyBrake, travelSpeed } from './impact'
+
+type Warning = {
+  age: number
+  count: number
+  pulse: number
+  wait: number
+  hornAt: number
+  duration: number
+  safeFor: number
+}
 
 export type Arrival = {
   s: number
@@ -8,6 +21,18 @@ export type Arrival = {
   shape: number
   paint: number
   tint: number
+  freeSpeed?: number
+  warning?: Warning
+  flash?: number
+  horn?: number
+  crashAge?: number
+  impactVelocity?: number
+}
+
+export function hazards(v: Arrival) {
+  if (v.crashAge === undefined) return 0
+  const phase = v.crashAge % 0.76
+  return smooth(0, 0.045, phase) * (1 - smooth(0.334, 0.409, phase))
 }
 
 // Oncoming traffic has its own clock. A shower, a fog bank, or a recovery
@@ -33,7 +58,7 @@ export class Oncoming {
     const lane = 1.83 + this.rng() * 0.34
     this.cars.push({
       s,
-      speed,
+      speed: speed * (fleet[shape].heavy ? 0.84 : 1),
       lane,
       lateral: lane,
       shape,
@@ -41,30 +66,113 @@ export class Oncoming {
       tint: this.rng(),
     })
   }
-  step(dt: number, s: number, rain: number, stoppedAt: number | null, route: Route = 'trip') {
+  private react(car: Arrival, dt: number, risk: boolean, ttc: number) {
+    // A finite burst per encounter. Short gaps in a lane change cannot
+    // restart the horn, and the driver needs a clear road to re-arm.
+    if (risk && !car.warning) {
+      car.warning = {
+        age: 0,
+        count: 2 + Math.floor(this.rng() * 2),
+        pulse: 0,
+        wait: 0,
+        hornAt: ttc < 0.78 ? 0 : 0.13 + this.rng() * 0.26,
+        duration: 0.37 + this.rng() * 0.55,
+        safeFor: 0,
+      }
+    }
+    const w = car.warning
+    if (!w) return
+    w.age += dt
+    w.safeFor = risk ? 0 : w.safeFor + dt
+    w.wait -= dt
+    if (risk && w.count && w.wait <= 0) {
+      w.count--
+      w.pulse = 0.119 + this.rng() * 0.16
+      w.wait = w.pulse + 0.181 + this.rng() * 0.185
+    }
+    w.pulse -= dt
+    car.flash = damp(car.flash ?? 0, +(w.pulse > 0 && w.safeFor < 0.12), 40, dt)
+    car.horn = +(w.age >= w.hornAt && w.age < w.hornAt + w.duration && w.safeFor < 0.14)
+    if (w.safeFor > 0.65) {
+      car.warning = undefined
+      car.flash = car.horn = 0
+    }
+  }
+  step(
+    dt: number,
+    s: number,
+    rain: number,
+    stoppedAt: number | null,
+    route: Route = 'trip',
+    lateral = -1.88,
+    speed = 0,
+    wet = rain,
+  ) {
     if (!this.frequency) return
     if (!this.cars.length) {
       this.next -= dt
       if (this.next > 0) return
       const head = s + 218 + this.rng() * 19
       const speed = 18 + this.rng() * 10
-      const shape = Math.floor(this.rng() * 3)
+      const shape = pickShape(this.rng())
       this.spawn(head, speed, shape)
       if (this.rng() < [0, 0.09, 0.24, 0.42][this.frequency])
-        this.spawn(head + 39 + this.rng() * 36, speed * (0.94 + this.rng() * 0.06), (shape + 1) % 3)
+        this.spawn(head + 39 + this.rng() * 36, speed * (0.94 + this.rng() * 0.06), pickShape(this.rng()))
       this.next = [0, 21, 5, 0.4][this.frequency] + [0, 23, 13, 4][this.frequency] * this.rng()
     }
-    for (let i = this.cars.length - 1; i >= 0; i--) {
+    // Update the leading vehicle first. A second driver can brake for a
+    // hazard ahead, including the first vehicle after an impact.
+    for (let i = 0; i < this.cars.length; i++) {
       const car = this.cars[i]
-      const r = road(car.s, route)
-      const around = stoppedAt === null ? 0 : 1 - smooth(5, 32, Math.abs(car.s - stoppedAt))
-      car.lateral = car.lane + (1.05 - car.lane) * around
-      const pace = car.speed * (1 - 0.16 * rain) * (1 - 0.23 * around)
-      car.s -= (pace * dt) / (r.len * (1 - car.lateral * r.curve))
-      if (car.s < s - 24) {
-        this.cars.splice(i, 1)
-        this.passes++
+      if (car.s < s - 24 || car.s > s + 350) {
+        this.cars.splice(i--, 1)
+        if (car.crashAge === undefined && car.s < s) this.passes++
+        continue
       }
+      if (car.crashAge !== undefined) {
+        coastWreck(car, dt, route, wet, true, this.cars[i + Math.sign(car.impactVelocity ?? 0)])
+        continue
+      }
+      const spec = fleet[car.shape]
+      const r = road(car.s, route)
+      const scale = r.len * (1 - car.lateral * r.curve)
+      const around = stoppedAt === null ? 0 : 1 - smooth(5, 32, Math.abs(car.s - stoppedAt))
+      const lane = car.lane + (1.05 - car.lane) * around
+      const gap = (car.s - s) * scale - separation(car.shape)
+      const closing = car.speed + speed
+      const ttc = gap / Math.max(1, closing)
+      const leader = this.cars[i - 1]
+      const risk =
+        gap > 0 &&
+        gap < 140 &&
+        closing > 1 &&
+        gap < Math.max(30, closing * 2.35) &&
+        lateral > 0.025 &&
+        Math.abs(lateral - lane) < clearance(car.shape) + 0.29 &&
+        (!leader || leader.s < s)
+      this.react(car, dt, risk, ttc)
+      const dodge = risk ? (0.26 + 0.35 * (1 - smooth(0.5, 1.95, ttc))) * (1 - around) : 0
+      car.lateral = around ? lane : damp(car.lateral, lane + dodge, 3.3, dt)
+      car.freeSpeed ??= car.speed
+      let target = Math.min(
+        car.freeSpeed * (1 - 0.16 * rain) * (1 - 0.23 * around),
+        rampSpeed(car.s, -1, 3.4, spec.length),
+      )
+      let room = Infinity
+      if (leader) {
+        room = (car.s - leader.s) * scale - separation(car.shape, leader.shape)
+        const leadSpeed = Math.max(0, -travelSpeed(leader, true))
+        target = Math.min(target, leadSpeed + Math.max(0, (room - 4 - leadSpeed * 0.92) * 0.64))
+      }
+      if (risk && ttc < 1.52) target = Math.min(target, Math.max(0, (ttc - 0.23) * 0.58 * car.freeSpeed))
+      let decel = risk || room < car.speed + 6 ? 8.1 : 4.15
+      if (leader?.crashAge !== undefined && (leader.impactVelocity ?? 0) > 0) {
+        target = 0
+        decel = Math.max(decel, emergencyBrake(car.speed, leader.speed, room))
+      }
+      car.speed = Math.max(0, car.speed + clamp(target - car.speed, -decel * dt, 2.38 * dt))
+      car.speed = Math.min(car.speed, Math.max(0, (room - 0.35) / dt))
+      car.s -= (car.speed * dt) / scale
     }
   }
 }

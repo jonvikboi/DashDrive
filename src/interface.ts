@@ -1,4 +1,5 @@
 import { icon } from './icons'
+import { DECOR, decoration } from './decor'
 import { PERIOD, type EventKind } from './sim'
 import { gps, timestamp, roadNames, type Route } from './route'
 import forestShot from './previews/forest.webp'
@@ -44,6 +45,7 @@ const controls = [
     ['Wipers', 'Z'],
     ['Time of day', 'T'],
     ['Change road', 'G'],
+    ['House decor', 'X'],
     ['Sound', 'M'],
     ['Fullscreen', 'F'],
     ['Dashcam only', 'U'],
@@ -85,9 +87,9 @@ const controller = [
   ],
 ]
 const roadCards = [
-  ['forest', forestShot, 'Wooded switchbacks'],
+  ['forest', forestShot, 'Wooded bends and cottages'],
   ['canyon', canyonShot, 'Red rock and long straights'],
-  ['coast', coastShot, 'Clifftop bends and surf'],
+  ['coast', coastShot, 'Beach houses and boats'],
 ] as const
 const tabs = ['bindings', 'gamepad', 'roads', 'options']
 function list(rows: string[][][]) {
@@ -139,6 +141,7 @@ export class Interface {
   private lastTick = -1
   private lastSound = false
   private lastMode = ''
+  private signalLost = false
   private lastHeading = ''
   private paused = false
   private pad = false
@@ -206,6 +209,9 @@ export class Interface {
             ${traffic('traffic', 'Oncoming traffic')}${traffic('outbound', 'Same direction')}
             <label class="row">Handling<select id="handling"><option value="1">Arcade</option><option value="0">Classic</option></select></label>
             ${range('sensitivity', 'Steering response', 45, 155)}${check('shake', 'Camera motion')}
+            <label class="row">House decor<select id="decor" title="Switch house decorations while driving with X">
+              ${DECOR.map((name, i) => '<option value="' + i + '">' + name + '</option>').join('')}
+            </select></label>
             <label class="row">Weather now<select id="weather">
               <option value="">Clear</option>
               <option>Rain shower</option>
@@ -215,7 +221,7 @@ export class Interface {
           </section>
           <section>
             <label class="row">Graphics<select id="graphics"><option value="-1">Automatic</option><option value="0">Performance</option><option value="1">Balanced</option><option value="2">High</option></select></label>
-            ${range('cameraLook', 'Dashcam look')}${range('filter', 'VHS grain')}${range('bloom', 'Headlight bloom')}
+            ${range('cameraLook', 'Dashcam look')}${range('filter', 'VHS grain')}${range('motionBlur', 'Motion blur')}${range('bloom', 'Headlight bloom')}
             <label class="row">Bobblehead<select id="bobblehead"><option value="2">Ghost</option><option value="3">Deadpool</option><option value="1">Raccoon</option><option value="0">Off</option></select></label>
             ${range('volume', 'Sound level')}${check('touchMode', 'Touch controls')}
           </section>
@@ -260,13 +266,22 @@ export class Interface {
       set(val)
       bind(k, val, set)
     }
-    setting('shake', true, b => (view.motion = b))
+    setting('shake', true, b => {
+      view.motion = b
+      input('motionBlur').disabled = !b
+    })
+    setting('motionBlur', 45, n => (view.motionBlur = n / 100))
+    input('motionBlur').title = 'High-speed exposure • 0 turns blur off. Requires Camera motion.'
     input('shake').title = 'Camera shake, rolling shutter and high-speed motion blur'
     input('cameraLook').title = 'Lens curvature, windshield tint and muted colors'
-    input('handling').title = 'Arcade gives quicker steering and easier handbrake drifts'
+    input('handling').title =
+      'Steer and hold the handbrake briefly to build a slide. Countersteer to catch it.'
     setting('touchMode', matchMedia('(pointer:coarse)').matches, b => (this.touch = b))
     setting('traffic', 2, n => (s.traffic.density = n))
     setting('outbound', 2, n => (s.outbound.density = n))
+    const theme = new URLSearchParams(location.search).get('decor')?.toLowerCase()
+    prefs.decor = decoration(DECOR.some(name => name.toLowerCase() === theme) ? theme : prefs.decor)
+    setting('decor', 0, n => (view.decor = decoration(n)))
     if (prefs.bobblehead === false) prefs.bobblehead = 0
     if (![0, 1, 2, 3].includes(Number(prefs.bobblehead))) delete prefs.bobblehead
     setting('bobblehead', 2, n => (view.bobblehead = n))
@@ -303,6 +318,12 @@ export class Interface {
     })
     el('timer').textContent = '00:00:00'
     this.refresh()
+  }
+  cycleDecor() {
+    const control = el<HTMLSelectElement>('decor')
+    control.selectedIndex = (control.selectedIndex + 1) % DECOR.length
+    control.dispatchEvent(new Event('input'))
+    this.notify('House decor · ' + DECOR[this.view.decor])
   }
   save() {
     const vals: Record<string, string | number | boolean> = {}
@@ -391,6 +412,10 @@ export class Interface {
   update(pad = false) {
     const s = this.s
     this.pad = pad
+    if (this.signalLost !== s.signalLost) {
+      this.signalLost = s.signalLost
+      el('hud').classList.toggle('signal-lost', s.signalLost)
+    }
     if (this.initial && s.distance > 1) {
       this.initial = false
       this.reveal()

@@ -92,6 +92,10 @@ button:active {
   pointer-events: none;
   transition: opacity 0.2s;
 }
+#hud.signal-lost {
+  opacity: 0;
+  transition: none;
+}
 #hud button {
   pointer-events: auto;
 }
@@ -730,6 +734,9 @@ input[type='range'] {
   width: 41%;
   touch-action: none;
 }
+.range:has(input:disabled) {
+  opacity: 0.48;
+}
 input[type='checkbox'] {
   appearance: none;
   background: #353d46;
@@ -756,33 +763,6 @@ input[type='checkbox']:checked {
 }
 input[type='checkbox']:checked::after {
   transform: translateX(14px);
-}
-#loading {
-  z-index: 2;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 13px;
-  transition: opacity 0.35s;
-  background: #090d12;
-  pointer-events: none;
-}
-#loading p {
-  font: 16px var(--mono);
-  color: #adbac7;
-  max-width: min(420px, 89vw);
-  text-align: center;
-}
-#loading .caption {
-  font-size: 22px;
-  color: white;
-}
-#loading.done {
-  opacity: 0;
-  visibility: hidden;
-  transition:
-    opacity 0.35s,
-    visibility 0s 0.38s;
 }
 @media (hover: hover) {
   #tools button:hover,
@@ -1065,7 +1045,10 @@ input[type='checkbox']:checked::after {
     max-height: calc(94dvh - 254px);
   }
   #settings .row {
-    min-height: clamp(32px, (94dvh - 336px) / 14, 39px);
+    min-height: clamp(29px, (94dvh - 340px) / 15, 39px);
+  }
+  #settings select {
+    padding: 3px 6px;
   }
   .periods {
     padding: 12px 0 8px;
@@ -1100,10 +1083,10 @@ input[type='checkbox']:checked::after {
     height: 33px;
   }
   #settings .row {
-    min-height: clamp(28px, (94dvh - 159px) / 7, 41px);
+    min-height: clamp(25px, (94dvh - 160px) / 8, 41px);
   }
   #settings select {
-    padding: 3px 6px;
+    padding: 2px 6px;
   }
   .actions {
     margin-top: 5px;

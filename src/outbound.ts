@@ -1,4 +1,7 @@
 import type { Arrival } from './oncoming'
+import { coastWreck, travelSpeed } from './impact'
+import { CAR_LENGTH, clearance, fleet, pickShape, separation } from './fleet'
+import { rampSpeed } from './pavement'
 import { clamp, damp, LANE, road, type Route } from './route'
 
 export type Driver = Arrival & {
@@ -17,8 +20,7 @@ export type Driver = Arrival & {
 // Cars are ordered from back to front, including during an overtake.
 export const MAX_OUTBOUND = 4
 const ENTRY = 244
-export const CAR_LENGTH = 4.52
-export const CAR_WIDTH = 1.86
+export { CAR_LENGTH, CAR_WIDTH } from './fleet'
 
 // Match the leader within a time gap. Limit closing speed to what the
 // available braking distance allows, even after a very fast approach.
@@ -42,7 +44,7 @@ function cornerSpeed(car: Driver, rain: number, route: Route) {
     const apex = grip / (0.00155 + bend)
     limit = Math.min(limit, apex + 2 * braking * Math.max(0, d - car.speed * 0.44))
   }
-  return Math.sqrt(limit)
+  return Math.min(Math.sqrt(limit), rampSpeed(car.s, 1, braking, fleet[car.shape].length))
 }
 
 export class Outbound {
@@ -74,7 +76,10 @@ export class Outbound {
   }
   private spawn(s: number, rain: number, route: Route) {
     const lane = LANE - 0.18 + this.rng() * 0.31
-    const freeSpeed = 19.8 + 6.8 * this.rng()
+    const pace = 19.8 + 6.8 * this.rng()
+    const cornerGrip = 2.85 + 0.8 * this.rng()
+    const shape = pickShape(this.rng())
+    const freeSpeed = pace * (fleet[shape].heavy ? 0.84 : 1)
     const car: Driver = {
       s,
       lane,
@@ -82,8 +87,8 @@ export class Outbound {
       freeSpeed,
       speed: freeSpeed,
       target: freeSpeed,
-      cornerGrip: 2.85 + 0.8 * this.rng(),
-      shape: Math.floor(this.rng() * 3),
+      cornerGrip: cornerGrip * (fleet[shape].heavy ? 0.8 : 1),
+      shape,
       paint: Math.floor(this.rng() * 7),
       tint: this.rng(),
       brake: 0,
@@ -97,7 +102,7 @@ export class Outbound {
     this.cars.push(car)
     this.untilNext = [0, 435, 175, 78][this.frequency] + [0, 360, 173, 76][this.frequency] * this.rng()
   }
-  step(dt: number, s: number, lateral: number, speed: number, rain: number, route: Route) {
+  step(dt: number, s: number, lateral: number, speed: number, rain: number, route: Route, wet = rain) {
     if (!this.frequency) return
     const cars = this.cars
     const pace = 17 * (1 - 0.14 * rain)
@@ -117,10 +122,17 @@ export class Outbound {
         if (!cars.length && car.s > s) this.untilNext = 0
         continue
       }
+      if (car.crashAge !== undefined) {
+        coastWreck(car, dt, route, wet, false, cars[i + Math.sign(car.impactVelocity ?? 0)])
+        car.braking = car.speed > 0
+        car.brake = damp(car.brake, +car.braking, 16, dt)
+        continue
+      }
       const r = road(car.s, route)
       const scale = r.len * (1 - car.lateral * r.curve)
       const playerGap = (s - car.s) * scale
-      if (!car.passed && playerGap > CAR_LENGTH) {
+      const span = separation(car.shape)
+      if (!car.passed && playerGap > span) {
         car.passed = true
         if (car.clean) this.overtakes++
       }
@@ -131,10 +143,14 @@ export class Outbound {
       }
       // Cars behind also yield if the player cuts back in and brakes.
       const leader = cars[i + 1]
-      let gap = leader ? (leader.s - car.s) * scale : Infinity
-      let ahead = leader?.speed ?? 0
-      if (playerGap > 0 && playerGap < gap && Math.abs(lateral - car.lateral) < CAR_WIDTH) {
-        gap = playerGap
+      // Express all gaps as equivalent passenger-car gaps for followSpeed.
+      let gap = leader
+        ? (leader.s - car.s) * scale - separation(car.shape, leader.shape) + CAR_LENGTH
+        : Infinity
+      let ahead = leader ? Math.max(0, travelSpeed(leader, false)) : 0
+      const room = playerGap - span + CAR_LENGTH
+      if (playerGap > 0 && room < gap && Math.abs(lateral - car.lateral) < clearance(car.shape)) {
+        gap = room
         ahead = Math.max(0, speed)
       }
       const target = Math.min(car.target, followSpeed(gap, ahead, 3.55))

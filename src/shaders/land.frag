@@ -1,4 +1,10 @@
 uniform sampler2D tLitter, tRock, tGravel,tGranite,tSand,tCracks;
+uniform float uDecor;
+varying vec4 vYard;
+
+float poolOfLight(vec2 p,float size) {
+  return 1.-smoothstep(0.,size*size,dot(p,p));
+}
 void main(){
   if(uDepth>.5){gl_FragColor=vec4(1.);return;}
   vec2 m=vec2(vUv.x,vUv.y);
@@ -48,5 +54,44 @@ void main(){
     coast*=mix(.45,1.,smoothstep(.23,2.14,vP.y));
     surface=mix(surface,mix(gravel,coast,verge),vC.y);
   }
-  gl_FragColor=vec4(mist(illuminate(surface,n,l,.92,.33),l),1.);
+  vec3 spill=vec3(0.);
+  if(vC.z<.999){
+    float blade=texture2D(tLitter,m*.64).g;
+    vec3 lawn=mix(vec3(.124,.212,.063),vec3(.296,.28,.102),.72*vC.x);
+    lawn=mix(lawn,vec3(.181,.251,.102),vC.y);
+    lawn*=(.56+.84*blade+.12*shade+.045*sin(m.y*3.9));
+    if(vYard.z>8.){
+      vec2 q=vYard.xy;
+      bool beach=vC.y>.5;
+      float width=vYard.z, drive=abs(q.x-vYard.w);
+      float garden=smoothstep(4.9,7.8,q.y);
+      float fence=abs(q.y-8.83);
+      float gates=smoothstep(1.8,2.7,drive);
+      float posts=(1.-smoothstep(.03,.58,fence))*gates;
+      float border=1.-smoothstep(.0,.83,abs(abs(q.x)-width));
+      float bed=smoothstep(9.3,13.,q.y);
+      // Contact shade from pickets, hedges and the sheltered porch.
+      lawn*=1.-.3*posts-.21*border-.31*bed;
+      float night=max(uAutoLights,.51*(uDusk+uSunrise));
+      if(night>.001){
+        spill+=vec3(.042,.026,.009)*garden*bed;
+        if(uDecor>.5) {
+          bool winter=uDecor<1.5;
+          vec2 a=q-vec2(beach?2.47:2.68-width,10.2);
+          vec2 b=q-vec2(width-1.96,9.86);
+          vec3 cold=winter?vec3(.06,.39,.99):vec3(.47,.047,.91);
+          vec3 warm=winter?vec3(1.,.44,.15):vec3(1.,.19,.021);
+          float light=poolOfLight(a,4.35);
+          float lamp=poolOfLight(b,3.72);
+          float edge=(1.-smoothstep(0.,1.74,fence))*gates;
+          spill+=.097*cold*light+.118*warm*lamp;
+          spill+=.064*edge*mix(cold,warm,.59+.37*sin(2.06*q.x));
+          lawn*=.61+.39*smoothstep(.17,1.17,min(length(a),length(b)));
+        }
+        spill*=night*(.68+.66*blade)*(1.-vC.z)*(1.-smoothstep(63.,113.,length(l)));
+      }
+    }
+    surface=mix(surface,lawn,1.-vC.z);
+  }
+  gl_FragColor=vec4(mist(illuminate(surface,n,l,.92,.33)+spill,l),1.);
 }

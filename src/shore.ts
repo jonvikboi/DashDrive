@@ -1,4 +1,5 @@
 import { biome, clamp, ground, landPoint, random, road, type Route } from './route'
+import { INSHORE, OUTER, SHIPPING } from './navigation'
 // Resolve the intersection of the actual cliff profile with sea level, taking
 // account of the longitudinal shift from the shoulder on a bend.
 export function shoreline(s: number, route: Route) {
@@ -26,9 +27,11 @@ export function skerries(base: number, route: Route) {
     for (let j = 0; j < n; j++) {
       const size = j === 0 ? w : w * (0.14 + 0.53 * rand())
       const extent = j === 0 ? 0 : w * 2.4
+      const center = x + (rand() - 0.5) * extent * 1.27
+      const at = s + (rand() - 0.5) * extent * 2.2
       stones.push({
-        x: x + extent * (rand() - 0.5) * 1.27,
-        s: s + extent * (rand() - 0.5) * 2.2,
+        x: Math.max(center, road(at, route).x - INSHORE + 10 + size),
+        s: at,
         size,
         height: size * (0.42 + rand() * 0.79),
         rot: 6.283 * rand(),
@@ -50,7 +53,8 @@ export function stacks(base: number, route: Route) {
     const h = j === 0 ? 6.8 : 3 + rand() * 9
     let coast = Infinity
     for (let v = s - 32; v <= s + 40; v += 8) coast = Math.min(coast, road(v, route).x)
-    const x = coast - (j === 0 ? 69 : 55 + rand() * 89)
+    const offshore = Math.max(OUTER + 13 + h * 1.43, j === 0 ? 99 : 77 + rand() * 67)
+    const x = Math.max(-SHIPPING + 29 + h * 1.62, coast - offshore)
     group.push({ s, x, size: h * 1.21, height: h })
     for (let k = 0; k < 3; k++) {
       const size = h * (0.19 + rand() * 0.46)

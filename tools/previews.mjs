@@ -11,7 +11,7 @@ const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 
 try {
   await mkdir('src/previews', { recursive: true })
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
-  await page.goto(server.resolvedUrls.local[0] + '?test')
+  await page.goto(server.resolvedUrls.local[0] + '?test&toy=raccoon')
   await page.waitForFunction(() => !!window.view)
   await page.evaluate(async () => {
     controls.paused = true
@@ -19,21 +19,22 @@ try {
     view.quality = 2
     view.resize()
     sim.cycle = false
-    sim.time = 29
+    sim.time = 21
     sim.traffic.density = 0
     sim.outbound.density = 0
   })
-  for (const [route, day, s] of [
-    ['forest', 5.55, 0],
-    ['canyon', 6, 0],
-    ['coast', 6, 0],
+  for (const [route, day, s, heading] of [
+    ['forest', 5.8, 29, -0.29],
+    ['canyon', 6, 5, 0],
+    ['coast', 6, 0, -0.135],
   ]) {
     const data = await page.evaluate(
-      async ([route, h, s]) => {
+      async ([route, h, s, angle]) => {
         const { road } = await import('/src/route.ts')
         sim.selectRoute(route)
         sim.hour = h
         sim.s = s
+        sim.heading = angle
         sim.frame = road(s, route)
         view.draw(sim)
         const frame = document.querySelector('#drive')
@@ -45,7 +46,7 @@ try {
         ctx.drawImage(frame, 0, 0, cv.width, cv.height)
         return cv.toDataURL('image/webp', 0.88).split(',')[1]
       },
-      [route, day, s],
+      [route, day, s, heading],
     )
     await writeFile('src/previews/' + route + '.webp', Buffer.from(data, 'base64'))
   }

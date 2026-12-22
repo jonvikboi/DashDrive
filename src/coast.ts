@@ -7,20 +7,8 @@ import type { Simulation } from './sim'
 import waterVS from './shaders/ocean.vert?raw'
 import { waterFS } from './atmosphere'
 
-// wavelength (m), amplitude (m), direction off the shore normal, phase.
-// Short, crossing wind waves travel more slowly than the long Pacific swell.
-export const spectrum = [
-  [44, 0.58, 0.23, 0.52],
-  [26, 0.375, -0.46, 2.3],
-  [17, 0.23, 0.62, 3.7],
-  [11.4, 0.17, -0.12, 4.7],
-  [7.5, 0.11, -0.91, 1.12],
-  [5.3, 0.081, 0.38, 2.45],
-  [3.6, 0.052, 1.08, 5.03],
-].map(([length, amp, angle, phase]) => {
-  const k = (2 * Math.PI) / length
-  return { kx: k * Math.cos(angle), kz: k * Math.sin(angle), omega: Math.sqrt(9.81 * k), amp, phase }
-})
+import { spectrum } from './navigation'
+import { Marine } from './marine'
 
 function grid(quality: number) {
   const geo = new T.BufferGeometry()
@@ -63,6 +51,7 @@ function grid(quality: number) {
   return geo
 }
 export class Pacific {
+  private marine: Marine
   private field = new Uint8Array(512 * 1024)
   private depth = new T.DataTexture(this.field, 512, 1024, T.RedFormat, T.UnsignedByteType)
   private waves = spectrum.map(() => new T.Vector4())
@@ -76,8 +65,10 @@ export class Pacific {
     scene: T.Scene,
     u: Uniforms,
     maps: Maps,
+    hull: T.ShaderMaterial,
     private queue: Scenery,
   ) {
+    this.marine = new Marine(scene, hull)
     this.depth.minFilter = this.depth.magFilter = T.LinearFilter
     this.depth.wrapS = this.depth.wrapT = T.ClampToEdgeWrapping
     const mat = new T.ShaderMaterial({
@@ -86,6 +77,7 @@ export class Pacific {
       side: T.DoubleSide,
       uniforms: {
         ...u,
+        ...this.marine.uniforms,
         tShore: { value: this.depth },
         uAnchor: { value: this.anchor },
         uBay: { value: this.bay },
@@ -113,6 +105,7 @@ export class Pacific {
     const trip = sim.route === 'trip'
     const edge = Math.abs(bayOffset(sim.s)) - BAY_END - BAY_APRON
     this.sea.visible = sim.route === 'coast' || (trip && edge < horizon + 16)
+    this.marine.update(sim, origin, this.sea.visible ? horizon : 0)
     if (!this.sea.visible) {
       if (trip && edge < horizon + 446) {
         if (!this.grids[quality]) this.grids[quality] = grid(quality)

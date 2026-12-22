@@ -20,10 +20,12 @@
     "test:shadows": "node tests/shadows.mjs",
     "test:optics": "node tests/optics.mjs",
     "test:traffic": "node tests/traffic.mjs",
+    "test:encounters": "node tests/encounters.mjs",
     "test:figures": "node tests/figures.mjs",
     "test:drive": "node tests/roadtrip.mjs",
     "test:streaming": "node tests/streaming.mjs",
     "test:biomes": "node tests/biomes.mjs",
+    "test:seasonal": "node tests/seasonal.mjs",
     "previews": "node tools/previews.mjs",
     "ghost": "node tools/ghost.mjs",
     "format": "prettier --write src tests tools/*.mjs vite.config.ts"

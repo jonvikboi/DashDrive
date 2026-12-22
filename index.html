@@ -11,7 +11,12 @@
   <canvas id="drive" aria-label="Dashcam view of DashDrive"></canvas>
   <div id="hud"></div>
   <dialog id="menu" aria-label="Pause menu"></dialog>
-  <div id="loading"><div class="caption"><i></i>DashDrive</div><p id="status">Starting dashcam…</p></div>
+  <div id="loading" role="status" aria-label="Loading DashDrive">
+    <canvas id="ignition" aria-hidden="true"></canvas>
+    <div class="door port" aria-hidden="true"><canvas></canvas></div>
+    <div class="door starboard" aria-hidden="true"><canvas></canvas></div>
+    <div class="init"><strong>Dash<span>Drive</span></strong><p id="status">Starting dashcam…</p></div>
+  </div>
   <noscript>This drive requires JavaScript and WebGL 2.</noscript>
   <script type="module" src="/src/main.ts"></script>
 </body>

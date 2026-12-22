@@ -71,7 +71,8 @@ test('high speed pass clears the entire car and a rear hit never scores a pass',
     assert.ok(hit.s < hit.outbound.cars[0].s - 4.25)
     if (hit.impact > 0) impact = true
   }
-  assert.ok(impact && hit.speed < 26)
+  assert.ok(impact && hit.speed > 6 && hit.speed < 40)
+  assert.ok(hit.outbound.cars[0].crashAge !== undefined && hit.outbound.cars[0].speed > hit.speed)
   assert.ok(passing.speed > 50)
   assert.equal(passing.outbound.overtakes, 1)
   assert.equal(hit.outbound.overtakes, 0)

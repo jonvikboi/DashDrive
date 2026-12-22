@@ -3,6 +3,7 @@
 varying vec2 vUv;
 uniform sampler2D tExposure, tGlow;
 uniform vec2 uPixel;
+uniform float uSignalLost;
 uniform float uTime,uAspect,uStrength,uDay,uRain,uQuality,uCameraLook,uBloom;
 float sat(float x){return clamp(x,0.,1.);}
 float hash(vec2 a){
@@ -90,7 +91,32 @@ vec3 optics(vec2 p,vec2 d,float radius2){
   return centre.rgb+diff*blend+(diff-dot(diff,luma))*.178*look+fringe*look;
 }
 
+// A dropped feed replaces the entire picture for a handful of frames.
+// Density and line timing move, while mean luminance stays nearly constant.
+vec3 lostSignal(vec2 uv){
+  float frame=floor(42.*uTime);
+  vec2 p=uv*vec2(uAspect,1.)*425.;
+  float line=floor(p.y);
+  float shift=hash(vec2(line,frame));
+  float sync=fract(uv.y+.96*uTime);
+  float band=1.-smoothstep(.013,.093,abs(sync-.41));
+  float roll=smoothstep(.821,.857,sync)-smoothstep(.872,.889,sync);
+  p.x+=28.*shift*band+9.*sin(13.*sync)+frame*37.;
+  float speck=hash(floor(p)+vec2(0.,frame));
+  float grain=hash(floor(gl_FragCoord.xy)+frame*11.);
+  float tear=hash(vec2(floor(p.x*.076),line+frame*5.));
+  float y=.036+.56*speck*speck+.11*grain+.08*shift;
+  y+=band*(.29*tear-.19)+roll*.17;
+  y*=.87+.13*step(.5,fract(p.y*.5));
+  vec3 c=vec3(y)*vec3(.97,1.,1.025);
+  c+=vec3(1.,-.23,-.89)*(.018+.074*band)*(tear-.5);
+  return clamp(c,0.,1.);
+}
 void main(){
+  if(uSignalLost>.5){
+    gl_FragColor=vec4(lostSignal(vUv),1.);
+    return;
+  }
   vec2 d=vUv-.5;
   float tick=floor(uTime*30.);
   float row=hash(vec2(floor(vUv.y*392.),tick));

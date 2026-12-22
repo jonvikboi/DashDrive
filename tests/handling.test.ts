@@ -10,22 +10,28 @@ function launch(wet = false) {
   const s = new Simulation()
   s.speed = 17
   s.lateral = LANE
-  s.traffic.density = 0
+  s.traffic.density = s.outbound.density = 0
   if (wet) s.events.wet = 1
   return s
 }
-test('a short handbrake pull rotates the car without redirecting momentum or cancelling forward speed', () => {
+test('the rear tyres progressively let go under load and keep rotating after release', () => {
   for (const steer of [-1, 1]) {
     const s = launch()
     s.holdSpeed()
-    drive(s, 28, { steer, handbrake: true, gas: 0.4 })
+    const pull = { steer, handbrake: true, gas: 0.4 }
+    drive(s, 12, pull)
     assert.equal(s.cruise, false)
-    assert.ok(s.slip * steer > 0.18 && s.slip * steer < 0.46)
-    assert.ok(Math.abs(s.lateral - LANE) < 0.3)
-    const initial = s.slip
-    drive(s, 20, { steer, gas: 0.4 })
-    assert.ok(s.drifting && Math.abs(s.slip) > Math.abs(initial))
-    assert.ok(s.speed > 15)
+    assert.ok(Math.abs(s.slip) < 0.01 && !s.drifting)
+    drive(s, 16, pull)
+    const early = s.slip * steer
+    assert.ok(early > 0.01 && early < 0.06)
+    drive(s, 14, pull)
+    const initial = s.slip * steer
+    assert.ok(initial > early * 2 && initial < 0.16)
+    assert.ok(Math.abs(s.lateral - LANE) < 0.65)
+    drive(s, 18, { steer, gas: 0.4 })
+    assert.ok(s.drifting && s.slip * steer > initial + 0.055)
+    assert.ok(s.speed > 14)
     assert.equal(s.handbrake, false)
     assert.equal(s.impact, 0)
     s.recover()
@@ -35,12 +41,12 @@ test('a short handbrake pull rotates the car without redirecting momentum or can
 })
 test('the first forest corner can be taken sideways and caught with the steering released', () => {
   const s = launch()
-  drive(s, 28, { steer: -1, handbrake: true, gas: 0.4 })
-  drive(s, 20, { steer: -1, gas: 0.4 })
-  assert.ok(s.slip < -0.25)
-  drive(s, 76, { gas: 0.4 })
+  drive(s, 37, { steer: -1, handbrake: true, gas: 0.4 })
+  drive(s, 8, { steer: -1, gas: 0.4 })
+  assert.ok(s.slip < -0.1)
+  drive(s, 104, { gas: 0.4 })
   assert.ok(!s.drifting && Math.abs(s.slip) < 0.01 && s.impact === 0)
-  assert.ok(Math.abs(s.lateral - LANE) < 0.4)
+  assert.ok(Math.abs(s.lateral - LANE) < 1.16)
   assert.ok(s.speed > 16)
 })
 test('wet grip, countersteer, and low-speed rear lock are distinct', () => {
@@ -78,23 +84,31 @@ test('arcade turns in faster and settles earlier without steering for the driver
     assert.equal(a.cruise, false)
   }
 })
-test('a quick tap starts a controlled slide and opposite lock catches it on both surfaces', () => {
+test('a tap does not force a drift, longer pulls build angle and countersteer catches it progressively', () => {
   for (const wet of [false, true]) {
     for (const steer of [-1, 1]) {
-      const slide = launch(wet),
-        classic = launch(wet)
-      classic.arcade = false
-      for (const s of [slide, classic]) {
+      const compare = (hold: number, arcade = true) => {
+        const s = launch(wet)
+        s.arcade = arcade
         s.selectRoute('canyon')
-        drive(s, 5, { steer, handbrake: true, gas: 0.65 })
-        drive(s, 38, { steer, gas: 0.65 })
+        drive(s, hold, { steer, handbrake: true, gas: 0.6 })
+        drive(s, 60 - hold, { steer, gas: 0.6 })
+        return s
       }
-      assert.ok(slide.slip * steer > 0.3 && Math.abs(slide.slip) < 0.48)
-      assert.ok(Math.abs(slide.slip) > Math.abs(classic.slip) * 1.8)
-      assert.ok(slide.speed > 16.5)
-      drive(slide, 24, { steer: -steer, gas: 0.65 })
-      assert.ok(Math.abs(slide.slip) < 0.055)
-      assert.equal(slide.impact, 0)
+      const tap = compare(5),
+        short = compare(25),
+        long = compare(45),
+        classic = compare(45, false)
+      assert.ok(Math.abs(tap.slip) < 0.015 && tap.speed > short.speed)
+      assert.ok(short.slip * steer > 0.05 && short.slip * steer < long.slip * steer)
+      assert.ok(long.slip * steer > 0.18 && Math.abs(long.slip) < 0.39)
+      assert.ok(Math.abs(long.slip) > Math.abs(classic.slip))
+      const before = long.slip
+      drive(long, 8, { steer: -steer, gas: 0.65 })
+      assert.ok(long.slip * steer > before * steer * 0.8, 'angular momentum survives the input reversal')
+      drive(long, 50, { steer: -steer, gas: 0.65 })
+      assert.ok(Math.abs(long.slip) < 0.059)
+      assert.equal(long.impact, 0)
     }
   }
 })

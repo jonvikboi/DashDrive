@@ -6,6 +6,7 @@ uniform float uDashLift;
 uniform vec2 uPixel;
 uniform vec2 uHalfFov, uInverseClips;
 uniform vec3 uRoadUp,uTravel;
+uniform vec2 uShutter; // exposure control, yaw velocity (rad/s)
 uniform float uTime,uAspect,uSpeed,uDay,uRain,uWet,uWipe,uMotor,uQuality;
 uniform float uCameraLook,uOverscan,uScanSkew;
 uniform vec2 uBlink;
@@ -30,28 +31,35 @@ vec3 barReflection(float x){
 float invZ(vec2 uv){
   return mix(uInverseClips.x,uInverseClips.y,textureLod(tDepth,uv,0.).r);
 }
-// Project translation over a short exposure against the existing depth
-// buffer. Close objects streak past the edges while the horizon stays put.
+// Reject samples from a different depth layer across silhouettes. The
+// windshield, dash and figures are composited after this exposure.
+vec3 shutterTap(vec2 p, float depth, vec3 original){
+  float delta=abs(invZ(p)-depth);
+  return mix(frame(p),original,smoothstep(.18,.58,delta/max(depth,.004)));
+}
 vec3 exposeMotion(vec2 uv,vec3 color){
   float fast=smoothstep(21.,50.,uSpeed);
-  vec2 velocity=(uv-.5)*(-uTravel.z)-.5*uTravel.xy/uHalfFov;
-  vec2 span=velocity*(invZ(uv)*.00255*sqrt(fast));
+  float depth=invZ(uv);
+  vec2 ray=(uv-.5)*2.*uHalfFov;
+  vec2 velocity=((uv-.5)*(-uTravel.z)-.5*uTravel.xy/uHalfFov)*depth;
+  velocity-=.5*uShutter.y*vec2(1.+ray.x*ray.x,ray.x*ray.y)/uHalfFov;
+  // Fixed exposure in seconds keeps the look independent of frame rate.
+  vec2 span=velocity*(.00355*sqrt(fast*uShutter.x));
   float distance=length(span*vec2(uAspect,1.));
   if(distance<.42*uPixel.y)return color;
-  float peripheral=smoothstep(.12,.73,length((uv-.5)*vec2(uAspect,1.)));
-  float strength=fast*(.26+.58*peripheral)*smoothstep(.42,2.1,distance/uPixel.y);
-  float limit=uQuality<.5?.005:.012;
+  float peripheral=smoothstep(.105,.68,length((uv-.5)*vec2(uAspect,1.)));
+  float strength=fast*(.16+.68*peripheral)*smoothstep(.42,2.1,distance/uPixel.y)*sqrt(uShutter.x);
+  float limit=(uQuality<.5?.005:.011)*(.45+.55*uShutter.x);
   span*=min(1.,limit/distance);
   vec3 trail;
   if(uQuality<.5){
     trail=.5*(frame(uv-.61*span)+frame(uv+.61*span));
   }else{
-    // Stratify the samples so thin posts smear instead of repeating.
-    float j=(hash(floor(gl_FragCoord.xy))-.5)*.23;
+    float j=(hash(floor(gl_FragCoord.xy))-.5)*.2;
     vec2 p=uv+span*j;
-    trail=.31*(frame(p-.29*span)+frame(p+.29*span))
-         +.19*(frame(p-.77*span)+frame(p+.77*span));
-    if(uQuality>1.5)trail=.74*trail+.13*(frame(p-span)+frame(p+span));
+    trail=.31*(shutterTap(p-.29*span,depth,color)+shutterTap(p+.29*span,depth,color))
+         +.19*(shutterTap(p-.77*span,depth,color)+shutterTap(p+.77*span,depth,color));
+    if(uQuality>1.5)trail=.74*trail+.13*(shutterTap(p-span,depth,color)+shutterTap(p+span,depth,color));
   }
   return mix(color,trail,strength);
 }
@@ -341,7 +349,7 @@ void main(){
   }else if(uQuality>.5 && uWet>.162 && color.a>.001 && color.a<.994 && q.y>.124){
     c=puddle(q,c,1.-color.a);
   }
-  if(uSpeed>21.)c=exposeMotion(q,c);
+  if(uSpeed>21.&&uShutter.x>0.)c=exposeMotion(q,c);
   float focus=0.;
   c=bonnet(lens,c,focus);
   // Faint reflections in the laminated windscreen.

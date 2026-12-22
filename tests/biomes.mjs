@@ -78,11 +78,14 @@ try {
     view.resize()
     sim.cycle = false
     sim.hour = 6
-    sim.time = 22
+    // Keep the sampled strip clear of the passing cargo ship. Check the
+    // moving boats independently from the nearshore water.
+    sim.time = 0
     sim.selectRoute('coast')
     const { road } = await import('/src/route.ts')
     sim.s = 0
     sim.frame = road(sim.s, 'coast')
+    sim.heading = -0.5
     const canvas = document.getElementById('drive')
     const cv = document.createElement('canvas')
     cv.width = 640
@@ -129,6 +132,93 @@ try {
     const lit = m.hour < 3 || m.hour >= 18
     assert.ok(m.body)
     for (const value of [m.cars, m.bulb, m.beam, m.glass]) assert.equal(value > 0, lit)
+  }
+  const scenery = await p.evaluate(async () => {
+    const { road } = await import('/src/route.ts')
+    const marine = view.pacific.marine
+    const surface = view.pacific.sea
+    const dest = document.createElement('canvas')
+    dest.width = 800
+    dest.height = 450
+    const ctx = dest.getContext('2d', { willReadFrequently: true })
+    const shot = () => {
+      view.draw(sim)
+      ctx.drawImage(document.querySelector('#drive'), 0, 0, 800, 450)
+      return ctx.getImageData(0, 0, 800, 450).data
+    }
+    const diff = (a, b) => {
+      let changed = 0,
+        warm = 0
+      for (let i = 0; i < a.length; i += 4) {
+        if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) < 60)
+          continue
+        changed++
+        if (a[i] - a[i + 2] > 49 && a[i] > 123) warm++
+      }
+      return { changed, warm }
+    }
+    function pose(route, s, heading, time, hour) {
+      sim.selectRoute(route)
+      sim.traffic.density = sim.outbound.density = 0
+      sim.traffic.cars = []
+      sim.outbound.cars = []
+      sim.events.clear()
+      sim.s = s
+      sim.frame = road(s, route)
+      sim.heading = heading
+      sim.time = time
+      sim.hour = hour
+      sim.lights = 0
+    }
+    pose('coast', 40, -0.62, 0, 6)
+    const sea = shot()
+    const hulls = marine.hulls.filter(h => h.visible)
+    for (const h of hulls) h.layers.disable(1)
+    const noHulls = shot()
+    for (const h of hulls) h.layers.enable(1)
+    const before = surface.onBeforeRender
+    surface.onBeforeRender = () => {
+      marine.uniforms.uWakeCount.value = 0
+    }
+    const noFoam = shot()
+    surface.onBeforeRender = before
+    const start = hulls.map(h => h.position.clone())
+    sim.time += 0.75
+    shot()
+    const distance = hulls.map((h, i) => h.position.distanceTo(start[i]))
+    const homes = []
+    for (const [route, s, angle] of [
+      ['forest', 35, -0.84],
+      ['canyon', 52, 0.94],
+      ['coast', 49, 0.68],
+    ]) {
+      for (const hour of [0, 6]) {
+        pose(route, s, angle, 22, hour)
+        const first = shot()
+        const buildings = view.world.children.filter(m => m.material === view.forest.mats.homes)
+        for (const h of buildings) h.visible = false
+        const without = shot()
+        for (const h of buildings) h.visible = true
+        homes.push({ route, hour, ...diff(first, without) })
+      }
+    }
+    pose('forest', 0, 0, 0, 6)
+    shot()
+    return {
+      hulls: diff(sea, noHulls).changed,
+      foam: diff(sea, noFoam).changed,
+      distance,
+      homes,
+      inland:
+        marine.hulls.every(h => !h.visible) && !surface.visible && marine.uniforms.uWakeCount.value === 0,
+    }
+  })
+  console.log(scenery)
+  assert.ok(scenery.inland && scenery.hulls > 180 && scenery.foam > 55)
+  assert.ok(scenery.distance.some(d => d > 10) && scenery.distance.some(d => d > 4 && d < 8))
+  for (const home of scenery.homes) {
+    assert.ok(home.changed > 700, home.route + ' house should be visible from the road')
+    if (!home.hour) assert.ok(home.warm > 55, home.route + ' should have lit windows at night')
   }
   assert.deepEqual(errors, [])
 } finally {

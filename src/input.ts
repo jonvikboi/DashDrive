@@ -19,6 +19,7 @@ const held = [
 ]
 const toggles = [
   'KeyG',
+  'KeyX',
   'KeyJ',
   'KeyK',
   'KeyN',
@@ -79,6 +80,7 @@ export class Controls {
     })
     window.addEventListener('keydown', e => {
       if (e.altKey || e.ctrlKey || e.metaKey || (!held.includes(e.code) && !toggles.includes(e.code))) return
+      if (!el('loading').classList.contains('done') && !held.includes(e.code)) return
       if (this.paused && !['Escape', 'KeyP', 'Slash'].includes(e.code)) return
       e.preventDefault()
       if (e.repeat) return
@@ -161,6 +163,9 @@ export class Controls {
     }
     if (this.paused && code !== 'KeyR') return
     switch (code) {
+      case 'KeyX':
+        ui.cycleDecor()
+        break
       case 'KeyJ':
         s.police.toggle()
         ui.notify(s.police.active ? 'Police lights · ' + s.police.name : 'Police lights off')

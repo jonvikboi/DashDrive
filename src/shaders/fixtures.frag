@@ -1,5 +1,6 @@
 uniform sampler2D tSign;
 void main(){
+  if(vC.r>4.5 && (abs(vUv.x)>(abs(vUv.y)-.36)*.42||abs(vUv.x)<(abs(vUv.y)-.84)*.42))discard;
   if(uDepth>.5){
     if(vC.r>.5 && vC.r<1.5 && texture2D(tSign,vUv).a<.3)discard;
     gl_FragColor=vec4(1.);
@@ -48,11 +49,34 @@ void main(){
     color=sign.rgb*(ambient()+vec3(uDay*.71)+lights(light*.62,transmission)+blinkLight(l));
     // Only the beaded yellow layer sends the light back to the camera.
     color+=vec3(1.,.716,.108)*film*retro*(1.64+.58*min(1.5,light));
-  }else{
+  }else if(kind<2.5){
     vec3 pigment=mix(vec3(.91,.953,1.),vec3(1.,.53,.094),brightness);
     float transmission=lampVisibility(shadow(vP));
     float retro=smoothstep(.012,.23,light*transmission)*(1.-uDay*.96);
     color=pigment*(ambient()+.39*uDay+lights(light*2.,transmission)+retro*(3.3+1.8*light)*transmission+blinkLight(l)*3.3);
+  }else{
+    float x=abs(vUv.x), t=abs(vUv.y);
+    float grain=noise(vUv*vec2(32.,14.));
+    float wear=.74+.22*grain-.19*(1.-smoothstep(.07,.27,abs(abs(x-1.86)-.79)));
+    vec3 pigment;
+    if(kind<3.5){
+      // Interlocking rubber modules, separated by recessed seams and bolts.
+      float unit=vUv.x/.454;
+      float seam=abs(fract(unit)-.5);
+      float gold=step(.5,fract(.5*unit));
+      pigment=mix(vec3(.051,.052,.056),vec3(.96,.585,.059),gold);
+      pigment*=1.-.52*smoothstep(.46,.5,seam);
+      float bolt=length(vec2(seam-.26,(t-.43)*.86));
+      pigment=mix(pigment,vec3(.115),1.-smoothstep(.033,.064,bolt));
+    }else if(kind<4.5){
+      float stripe=1.-smoothstep(.168,.188,abs(fract((x-.16)/.59)-.5));
+      stripe*=smoothstep(.12,.18,t)*(1.-smoothstep(.79,.85,t))*step(.17,x)*step(x,3.52);
+      pigment=mix(vec3(.128,.13,.138),vec3(.905,.868,.758),stripe);
+    }else{
+      pigment=vec3(.861,.848,.782);
+    }
+    color=illuminate(pigment*wear,n,l,.82,.35);
+    color+=light*pigment*.105*(1.-uDay);
   }
   // Extra alpha range is available on HDR targets for preserving sign ink.
   gl_FragColor=vec4(mist(color,l),1.+ink);

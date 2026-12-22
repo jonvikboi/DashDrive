@@ -54,10 +54,23 @@ export class Bobble {
     const road = Math.min(1, Math.abs(s.speed) / 14) * (0.019 + s.roughness * 0.081)
     const rattle = road * (Math.sin(travel * 0.59) + 0.47 * Math.sin(travel * 1.63))
     const vibration = s.ignition ? 0.009 * Math.sin(42 * t) + 0.002 * Math.sin(9 * t) : 0
-    const roll = 0.255 * s.sideG + 0.19 * s.slip + 0.45 * s.frame.bank + rattle + s.shake * Math.sin(25 * t)
-    const pitch = 0.025 * s.accel + 0.4 * s.frame.grade + vibration + s.shake * 0.69 + 0.81 * rattle
+    const roll =
+      0.255 * s.sideG +
+      0.19 * s.slip +
+      0.45 * s.frame.bank +
+      s.suspension.roll * 3 +
+      rattle +
+      s.shake * Math.sin(25 * t)
+    const pitch =
+      0.025 * s.accel +
+      0.4 * s.frame.grade +
+      s.suspension.pitch * 3 +
+      s.suspension.velocity * 0.17 +
+      vibration +
+      s.shake * 0.69 +
+      0.81 * rattle
     const yaw = 0.16 * s.yawRate + 0.18 * s.slip + this.vz * 0.016
-    const bump = 1.4 * rattle + vibration * 0.6 + s.shake * Math.cos(31 * t)
+    const bump = 1.4 * rattle + s.suspension.velocity * 0.14 + vibration * 0.6 + s.shake * Math.cos(31 * t)
     for (const arm of this.arms) arm.step(dt, roll, pitch, bump)
     this.vz += dt * (147 * (clamp(roll, -0.37, 0.37) - this.roll) - 5.35 * this.vz)
     this.vx += dt * (176 * (clamp(pitch, -0.33, 0.33) - this.pitch) - 5.9 * this.vx)
