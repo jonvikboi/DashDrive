@@ -80,7 +80,7 @@ export class Controls {
     })
     window.addEventListener('keydown', e => {
       if (e.altKey || e.ctrlKey || e.metaKey || (!held.includes(e.code) && !toggles.includes(e.code))) return
-      if (!el('loading').classList.contains('done') && !held.includes(e.code)) return
+      if (!el('loading').matches('.open, .done') && !held.includes(e.code)) return
       if (this.paused && !['Escape', 'KeyP', 'Slash'].includes(e.code)) return
       e.preventDefault()
       if (e.repeat) return

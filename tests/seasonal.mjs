@@ -67,11 +67,35 @@ try {
     .raw()
     .toBuffer()
   assert.ok(center.some(v => v > 115) && center.some(v => v < 80), 'first road is lit between the doors')
+  // Keep the panels still so the road can only move if the game is
+  // already ticking. Exercise a toggle and the throttle through the gap.
+  await p.keyboard.press('l')
+  assert.match(await p.textContent('#notice'), /Headlights off/)
+  await p.keyboard.down('w')
+  await p.waitForFunction(() => parseInt(document.getElementById('speed').textContent) > 5, null, {
+    timeout: 10000,
+  })
+  await p.keyboard.up('w')
+  assert.ok(
+    await p.evaluate(
+      () => document.querySelector('#loading.open') && doors.every(a => a.playState === 'paused'),
+    ),
+  )
+  const driving = await shot('shutters-live')
+  const later = await sharp(driving)
+    .extract({ left: 559, top: 120, width: 162, height: 480 })
+    .greyscale()
+    .raw()
+    .toBuffer()
+  let changed = 0
+  for (let i = 0; i < center.length; i++) if (Math.abs(center[i] - later[i]) > 18) changed++
+  assert.ok(changed > center.length * 0.04, 'the scene should move while both shutters are held open')
+  await p.keyboard.press('r')
   await p.evaluate(() => doors.forEach(a => a.play()))
   await p.waitForFunction(() => window.view && document.querySelector('#loading.done'))
   assert.ok(await p.evaluate(() => [...document.querySelectorAll('#loading canvas')].every(c => !c.width)))
   assert.equal(await p.inputValue('#decor'), '0')
-  console.log('Split doors, first frame and released canvases', opening)
+  console.log('Split doors, live input, moving road and released canvases', opening)
   for (const mode of [1, 2, 0, 1]) {
     await p.keyboard.press('x')
     await p.waitForFunction(mode => view.forest.decor === mode, mode)

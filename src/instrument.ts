@@ -1,4 +1,5 @@
-import { Exhaust, surface, type Ink } from './ignition-fire'
+import { flame, surface, type Ink } from './ignition-fire'
+import { launchPose, SWEEP_AT } from './launch'
 type Paint = string | CanvasGradient
 const pi = Math.PI
 const radians = (deg: number) => (deg * pi) / 180
@@ -62,17 +63,67 @@ function lettering(word: string) {
 }
 const dash = lettering('DASH'),
   drive = lettering('DRIVE')
-function badge(c: Ink, width: number) {
+function badge(c: Ink, width: number, pose: ReturnType<typeof launchPose>, heat: number) {
+  const span = dash.width + drive.width + 7
+  const s = pose.scale * Math.min(1.18, (width * 0.872) / (span + 216))
   c.save()
-  const s = Math.min(1.18, (width * 0.88) / (dash.width + drive.width + 38))
-  c.translate(0, 91)
+  // The cast shadow separates from the badge in the air and closes
+  // up against it again when the lettering touches down.
+  if (pose.gauge < 1) {
+    const lift = Math.max(0, (126 - pose.y) / 152)
+    c.save()
+    c.translate(pose.x * width + 65 * s, 173)
+    c.scale(s * (1 - 0.2 * lift), s * (0.039 + 0.069 * lift))
+    c.globalAlpha = (1 - pose.gauge) * (0.83 - 0.44 * lift)
+    glow(c, 0, 0, 466, '#000')
+    c.restore()
+  }
+  c.translate(pose.x * width, pose.y)
+  c.rotate(pose.tilt)
   c.scale(s, s)
-  c.transform(1, 0, -0.224, 1, 0, 0)
-  c.translate(-(dash.width + drive.width + 7) * 0.5 + 8, 0)
+  // Balance the narrower tail with the heavier lettering. The root sits
+  // under the D's chamfer through the entire jump, including the rebound.
+  c.translate(101 - span * 0.5, -36)
+  c.save()
+  c.translate(-71, 34)
+  c.scale(1.65, 0.81)
+  glow(c, 0, 0, 240, '#ff37002a')
+  glow(c, 0, 0, 122, '#ff410059')
+  c.restore()
+  if (pose.speed > 0) {
+    c.save()
+    c.globalAlpha = pose.speed
+    const red = gradient(c, -550, 0, 510, 0, '#ff400000', '#ff4b1477', '#ff552522')
+    for (const y of [6, 17, 47, 67, 74]) rule(c, -620, y, 180 + y * 3, y, red, y === 47 ? 8 : 2.6)
+    c.restore()
+  }
+  flame(c, pose.fireTime, pose.speed, heat)
+  if (pose.impact > 0) {
+    c.save()
+    c.globalAlpha = pose.impact
+    c.translate(span * 0.5, 79)
+    c.scale(7, 0.33)
+    glow(c, 0, 0, 81, '#ff852d')
+    c.restore()
+  }
+  c.transform(1, 0, -0.224, 1, 8, 0)
+  let shine = pose.glint * (span + 390) - 170
   for (const { path, width } of [dash, drive]) {
     const white = path === dash.path
     c.save()
     c.lineJoin = 'round'
+    // A short trailing exposure follows the title on entry and clears
+    // completely as the shot goes into slow motion.
+    if (pose.speed > 0) {
+      c.save()
+      c.fillStyle = white ? '#d3e6ff' : '#ff3806'
+      for (let j = 1; j <= 6; j++) {
+        c.translate(-9 * pose.speed, 0.42 * pose.speed)
+        c.globalAlpha = (7 - j) * 0.023 * pose.speed
+        c.fill(path, 'evenodd')
+      }
+      c.restore()
+    }
     c.shadowColor = '#050507'
     c.shadowBlur = 13
     c.shadowOffsetY = 8
@@ -95,6 +146,14 @@ function badge(c: Ink, width: number) {
     c.strokeStyle = white ? '#f7fbff' : '#ff9c55'
     c.stroke(path)
     c.restore()
+    if (shine > -99 && shine < width + 99) {
+      c.save()
+      c.clip(path, 'evenodd')
+      c.fillStyle = gradient(c, shine - 91, 0, shine + 76, 33, '#fff0', '#fff2', '#fff9', '#fff1', '#fff0')
+      c.fillRect(-3, -1, width + 6, 75)
+      c.restore()
+    }
+    shine -= width + 7
     c.translate(width + 7, 0)
   }
   c.restore()
@@ -115,7 +174,7 @@ function plate(c: Ink, w: number, h: number) {
   c.fillStyle = c.createPattern(tile, 'repeat')!
   c.fillRect(0, 0, w, h)
   glow(c, w * 0.92, h * 0.16, w * 0.42, '#48729429')
-  glow(c, 0, h * 0.84, w * 0.52, '#ff350843')
+  glow(c, 0, h * 0.84, w * 0.52, '#ff350821')
   const half = w * 0.5
   c.save()
   c.translate(half, h * 0.5)
@@ -332,11 +391,11 @@ function instrument(c: Ink, speed: number, t: number, reduced: boolean) {
 export class Panel {
   private backing = surface()
   private dial = surface()
+  private dialReady = false
   private current: Ink
   private scale = 1
   private cx = 0
   private cy = 0
-  private fire = new Exhaust()
   constructor(private canvas: HTMLCanvasElement | OffscreenCanvas) {
     this.current = canvas.getContext('2d', { alpha: false })!
   }
@@ -344,33 +403,55 @@ export class Panel {
     const ratio = Math.min(2, pixelRatio, Math.sqrt(2304000 / (w * h)))
     const width = (this.canvas.width = this.backing.width = Math.round(w * ratio * 0.5) * 2)
     const height = (this.canvas.height = this.backing.height = Math.round(h * ratio))
-    const s = (this.scale = Math.min(width / 601, height / 658))
+    this.scale = Math.min(width / 601, height / 658)
     this.cx = width * 0.5
     this.cy = height * 0.475
     plate(this.backing.getContext('2d')!, width, height)
+    this.invalidateDial()
+  }
+  invalidateDial() {
+    this.dialReady = false
+  }
+  private prepareDial() {
+    const s = this.scale
     this.dial.width = this.dial.height = Math.ceil(s * 664)
     const dial = this.dial.getContext('2d')!
     dial.translate(this.dial.width / 2, this.dial.height / 2)
     dial.scale(s, s)
     bezel(dial)
+    this.dialReady = true
   }
   draw(seconds: number, progress: number, title: string, reduced: boolean) {
     const c = this.current,
-      w = this.canvas.width,
-      h = this.canvas.height
-    c.drawImage(this.backing, 0, 0)
+      w = this.canvas.width
     const s = this.scale
+    const pose = launchPose(reduced ? SWEEP_AT : seconds)
+    // The face can be cached during the hang, after the fastest motion
+    // and before the spring starts. Font changes only invalidate this layer.
+    if (!this.dialReady && pose.speed === 0) this.prepareDial()
     const amount = progress * progress * (3 - 2 * progress)
-    this.fire.draw(c, w, h, reduced ? 1.25 : seconds, amount)
-    c.drawImage(this.dial, this.cx - this.dial.width * 0.5, this.cy - this.dial.height * 0.5)
+    c.drawImage(this.backing, 0, 0)
     c.save()
     c.translate(this.cx, this.cy)
     c.scale(s, s)
-    instrument(c, 320 * (reduced ? progress : 0.67 * progress + 0.33 * amount), seconds, reduced)
-    badge(c, w / s)
+    if (pose.gauge > 0) {
+      c.save()
+      c.translate(0, 126 * (1 - pose.gauge))
+      c.scale(pose.gauge, pose.gauge)
+      const half = this.dial.width / (2 * s)
+      c.drawImage(this.dial, -half, -half, 2 * half, 2 * half)
+      instrument(c, 320 * (reduced ? progress : 0.67 * progress + 0.33 * amount), seconds, reduced)
+      c.restore()
+    }
+    badge(c, w / s, pose, reduced ? 0 : amount)
+    if (pose.readout > 0) this.readout(c, Math.min(408, (w / s) * 0.786), progress, title, pose.readout)
+    c.restore()
+  }
+  private readout(c: Ink, size: number, progress: number, title: string, visible: number) {
     // A mechanically notched lower plate houses the real loading readout.
-    const size = Math.min(408, (w / s) * 0.786)
-    const offset = 222
+    c.save()
+    c.globalAlpha = visible
+    const offset = 222 + 18 * (1 - visible)
     c.translate(0, offset)
     c.fillStyle = '#0a0e13'
     c.strokeStyle = '#414b57'

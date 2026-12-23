@@ -1,4 +1,5 @@
 import { Panel } from './instrument'
+import { SWEEP_AT } from './launch'
 
 export type GaugeState = { w: number; h: number; ratio: number; target: number; reduced: boolean }
 
@@ -9,6 +10,7 @@ export class Dial {
   private panel: Panel
   private frame = 0
   private actual = 0
+  private elapsed = 0
   private started = performance.now()
   private previous = this.started
   private state?: GaugeState
@@ -31,13 +33,18 @@ export class Dial {
     }
   }
   refresh = () => {
-    this.dirty = true
+    this.panel.invalidateDial()
     if (this.state?.reduced) this.draw(performance.now())
   }
   private draw = (now: number) => {
     const { target, w, h, ratio, reduced } = this.state!
-    const dt = Math.min(0.1, Math.max(0, (now - this.previous) * 0.001))
+    // Loading a dense scene can cost a few frames. Bound the visual step
+    // to keep the jump and gauge rise visible even on a slow first visit.
+    const before = this.elapsed
+    const maxStep = before < SWEEP_AT ? 1 / 30 : 0.064
+    this.elapsed += Math.min(maxStep, Math.max(0, (now - this.previous) * 0.001))
     this.previous = now
+    const dt = Math.max(0, this.elapsed - Math.max(before, SWEEP_AT))
     if (this.dirty) {
       this.panel.resize(w, h, ratio)
       this.dirty = false
@@ -58,13 +65,14 @@ export class Dial {
               : p < 0.88
                 ? 'Preparing the road'
                 : 'Starting dashcam'
-    this.panel.draw((now - this.started) * 0.001, p, label, reduced)
+    this.panel.draw(this.elapsed, p, label, reduced)
     if (now === this.started) this.live()
     if (p >= 1) this.finish()
     else if (!reduced) this.frame = requestAnimationFrame(this.draw)
   }
   dispose() {
     cancelAnimationFrame(this.frame)
+    this.state = undefined
     this.panel.dispose()
   }
 }

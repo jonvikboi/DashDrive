@@ -65,7 +65,7 @@ export class Ignition {
     } catch {
       // The text title and status still work if 2D drawing isn't available.
       this.dial = undefined
-      this.root.classList.remove('live')
+      this.root.classList.add('fallback')
       this.complete()
     }
   }
@@ -88,44 +88,48 @@ export class Ignition {
   paint() {
     return new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
   }
-  async reveal() {
+  async reveal(beginDriving: () => void) {
     if (this.failed) return
     if (!this.reduced) {
       this.target = 1
       this.update()
-      const image = await this.still
-      if (image && !this.failed) {
-        const doors = [...this.root.querySelectorAll<HTMLElement>('.door')]
-        const w = image.width / 2,
-          h = image.height
-        doors.forEach((door, index) => {
-          const half = door.querySelector('canvas')!
-          half.width = w
-          half.height = h
-          half.getContext('2d', { alpha: false })!.drawImage(image, index * w, 0, w, h, 0, 0, w, h)
-        })
-        if ('close' in image) image.close()
-        this.root.classList.add('open')
-        const movement = doors.map((door, i) => {
-          const sign = i ? 1 : -1
-          return door.animate(
-            [
-              { transform: 'translateX(0)', offset: 0 },
-              { transform: 'translateX(' + sign * 1.35 + '%)', offset: 0.19 },
-              {
-                transform: 'translateX(' + sign * 1.35 + '%)',
-                offset: 0.265,
-                easing: 'cubic-bezier(.54,0,.18,1)',
-              },
-              { transform: 'translateX(' + sign * 112 + '%)', offset: 1 },
-            ],
-            { duration: 940, delay: 255, fill: 'both', easing: 'linear' },
-          )
-        })
-        await Promise.allSettled(movement.map(a => a.finished))
-        if (this.failed) return
-        for (const effect of movement) effect.cancel()
-      }
+    }
+    const image = this.reduced ? undefined : await this.still
+    if (this.failed) return
+    // Let the engine run while the two panels are still latched. The
+    // dial can take its time without accepting blind driving input.
+    beginDriving()
+    if (image) {
+      const doors = [...this.root.querySelectorAll<HTMLElement>('.door')]
+      const w = image.width / 2,
+        h = image.height
+      doors.forEach((door, index) => {
+        const half = door.querySelector('canvas')!
+        half.width = w
+        half.height = h
+        half.getContext('2d', { alpha: false })!.drawImage(image, index * w, 0, w, h, 0, 0, w, h)
+      })
+      if ('close' in image) image.close()
+      this.root.classList.add('open')
+      const movement = doors.map((door, i) => {
+        const sign = i ? 1 : -1
+        return door.animate(
+          [
+            { transform: 'translateX(0)', offset: 0 },
+            { transform: 'translateX(' + sign * 1.35 + '%)', offset: 0.19 },
+            {
+              transform: 'translateX(' + sign * 1.35 + '%)',
+              offset: 0.265,
+              easing: 'cubic-bezier(.54,0,.18,1)',
+            },
+            { transform: 'translateX(' + sign * 112 + '%)', offset: 1 },
+          ],
+          { duration: 940, delay: 255, fill: 'both', easing: 'linear' },
+        )
+      })
+      await Promise.allSettled(movement.map(a => a.finished))
+      if (this.failed) return
+      for (const effect of movement) effect.cancel()
     }
     if (this.failed) return
     this.root.className = 'done'

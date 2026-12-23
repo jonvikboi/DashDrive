@@ -21,7 +21,7 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite, usually [localhost on port 5173](http://127.0.0.1:5173/). The speedometer sweeps to 320 km/h as the road loads. The two panels slide sideways once the first frame is ready. With reduced motion enabled on your device, the game skips the sweep and slide.
+Open the URL printed by Vite, usually [localhost on port 5173](http://127.0.0.1:5173/). The DashDrive badge jumps in from the left, then the speedometer rises behind it and sweeps to 320 km/h. The road is live as the shutters open, so you can start driving straight away. Enabling reduced motion on your device skips the jump, sweep and shutter animation.
 
 The engine is running, the high beams are on and the wipers are automatic. Press **W** to drive or **C** to let cruise control take the first bend.
 
@@ -183,7 +183,7 @@ Use `npm.cmd` if Windows blocks `npm.ps1`. For hosting, [follow the Vercel guide
 | `npm run test:encounters` | Measure the low-beam cutoff, warning flashes, hazards and smoke, then check horn, tyre and impact audio in Chrome |
 | `npm run test:shadows` | Check moving shadows with the player parked at each graphics level |
 | `npm run test:biomes` | Check road selection, drift, houses, lit windows, waves, boats, wakes and traffic lights in Chrome |
-| `npm run test:seasonal` | Check the loading animation, house settings, lighting batches and off-road static in Chrome |
+| `npm run test:seasonal` | Check that the drive responds while the shutters are opening, then check house settings, lighting batches and off-road static in Chrome |
 | `npm run test:streaming` | Compare WebGL frames before and after road, terrain and floating-origin boundaries |
 | `npm run previews` | Regenerate the three road thumbnails from actual in-game views |
 | `npm run test:drive` | Run cruise in a real browser with no steering input until 26 seconds after the first scheduled event. Allow up to 11 minutes |
@@ -193,7 +193,7 @@ Set `BROWSER_CHANNEL=msedge` to run the browser tests with Microsoft Edge. Test 
 
 ## Implementation
 
-- `src/loading.ts` displays the speedometer while the engine loads. A temporary worker animates the gauge, fire and sparks on supported browsers. The doors split the final image and release their canvases after the reveal.
+- `src/launch.ts` times the title jump and dial rise. `src/instrument.ts` draws the flame and lettering together. A temporary worker animates the intro on supported browsers while the road loads. `src/loading.ts` starts the drive before opening the two shutters and releases their canvases afterwards.
 - `src/holiday.ts` builds decorations in the coordinate system of each property. The strings use a single point batch per decorated home. A vertex shader animates the bulbs from the simulation clock, so pausing also freezes the display.
 - `src/sim.ts` advances the car, signals, wipers and weather at 120 Hz. The drivetrain uses automatic shifts, speed-dependent steering, slip and wet grip. This is a driving game with simplified vehicle physics.
 - `src/route.ts` and `src/world.ts` stream a deterministic road in 32-metre sections. Nearby 3D trees transition to distant canopy images rendered from the same meshes. A worker prepares 512-metre landscape blocks, house meshes and shoreline maps ahead of the car. The main thread can build a missing block synchronously after a jump. Objects fade out with distance and the horizon fog matches across terrain, sky and water.

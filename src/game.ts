@@ -73,13 +73,15 @@ export async function start(intro: Ignition) {
     intro.error('Restoring graphics…')
   })
   canvas.addEventListener('webglcontextrestored', () => location.reload())
-  // The doors open onto a complete first frame. Driving time starts
-  // only once the panel edges clear the viewport.
+  // Render a complete frame before the dial reaches redline. Run the
+  // simulation from the moment the shutter unlocks, including its travel.
   controls.ui.update()
   view.draw(sim)
-  await intro.reveal()
+  await intro.reveal(() => {
+    last = performance.now()
+    requestAnimationFrame(animate)
+  })
   if (import.meta.env.DEV && location.search.includes('test')) {
     Object.assign(window, { sim, view, controls, sound })
   }
-  requestAnimationFrame(animate)
 }
