@@ -339,6 +339,27 @@ i {
   width: 28px;
   height: 28px;
 }
+#tilt {
+  width: 110px;
+  height: 46px;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 600;
+}
+#tilt svg {
+  width: 23px;
+  height: 23px;
+}
+#tilt.prompt {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  color: #10151c;
+  background: #f0f4f3ed;
+}
+#tilt:not([hidden], .prompt) ~ button {
+  display: none;
+}
 .pads .hand {
   width: 42px;
   height: 42px;
@@ -1151,5 +1172,8 @@ input[type='checkbox']:checked::after {
   }
   .touch .pads > div:first-child button {
     height: clamp(46px, 8vh, 68px);
+  }
+  #tilt.prompt {
+    left: calc(50% - 55px);
   }
 }

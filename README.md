@@ -138,7 +138,9 @@ Try the first left bend in Pine Forest at about 60 km/h. Steer with **A**, hold 
 
 **Police lights** use flashing red and blue light. They start off. Turning the lights on leaves the siren silent, and switching them off also stops the siren. The lightbar button at the top right reveals the flash pattern and siren controls. With a standard controller, View is the left centre button, also called Back or Select.
 
-On a phone or tablet, use landscape orientation and the onscreen steering and pedal buttons. You can enable touch controls in Settings on other devices. Sound starts after a click, tap or keypress.
+**Mobile steering** defaults to **Tilt** on phones and tablets. Hold the device comfortably, tap **Enable tilt** if prompted, then tip the left or right edge down to steer. Use the onscreen pedals and handbrake as usual. Tap **Recenter** to set a new straight-ahead position.
+
+Choose **Settings → Mobile steering → Buttons** to keep the arrows. Your choice is saved on this device. If motion access is unavailable or denied, the arrows stay usable. For tilt, use HTTPS or localhost. You can enable **Touch controls** in Settings on other devices. Sound starts after a click, tap or keypress.
 
 ## Camera and weather
 
@@ -177,6 +179,7 @@ Use `npm.cmd` if Windows blocks `npm.ps1`. For hosting, [follow the Vercel guide
 | `npm test` | Run deterministic vehicle, lighting, route, weather and full-day drive checks |
 | `npm run test:browser` | Test the portable build offline in installed Chrome, including touch, HUD and rendered signal light. Build the portable file first |
 | `npm run test:controls` | Exercise simulated gamepad buttons and check the portable layout on six mobile viewports |
+| `npm run test:tilt` | Simulate phone rotation, motion permission, sensor loss and saved steering preferences in Chrome |
 | `npm run test:camera` | Check lens settings, grain, color, and depth-based speed blur at all three detail levels |
 | `npm run test:optics` | Measure road illumination, glare, police lighting, bloom and the four sky presets in WebGL |
 | `npm run test:traffic` | Check brake lamps and wet reflections at all three graphics levels, the dashboard spring and touch layout |

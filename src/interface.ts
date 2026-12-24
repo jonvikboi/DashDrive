@@ -1,4 +1,5 @@
 import { icon } from './icons'
+import { TiltSteering } from './tilt'
 import { DECOR, decoration } from './decor'
 import { PERIOD, type EventKind } from './sim'
 import { gps, timestamp, roadNames, type Route } from './route'
@@ -136,6 +137,7 @@ export class Interface {
   private toastUntil = 0
   private initial = true
   private tapped = false
+  readonly tilt: TiltSteering
   private lastSecond = -1
   private lastNo = 0
   private lastTick = -1
@@ -173,7 +175,10 @@ export class Interface {
         ${command('KeyZ', 'Wipers', 'wipers')}${command('KeyH', 'Horn', 'horn')}${command('KeyC', 'Auto cruise', 'wheel')}
       </div>
       <div class="pads">
-        <div>${command('KeyA', 'Steer left', 'arrowL')}${command('KeyD', 'Steer right', 'arrowR')}</div>
+        <div class="steering">
+          <button id="tilt" hidden>${icon('wheel')}<span></span></button>
+          ${command('KeyA', 'Steer left', 'arrowL')}${command('KeyD', 'Steer right', 'arrowR')}
+        </div>
         <div>${command('Space', 'Handbrake', 'brake', 'hand')}${command('KeyS', 'Brake / reverse', 'brake')}${command('KeyW', 'Accelerate', 'gas')}</div>
       </div>
     </div>
@@ -205,7 +210,9 @@ export class Interface {
         <div id="options-page" hidden>
           <div class="periods">${PERIOD.map((name, i) => '<button data-period="' + i + '">' + icon(['moon', 'sun', 'cloud', 'sunset'][i]) + '<span>' + name + '</span></button>').join('')}</div>
           <div id="settings">
-          <section>${check('cycle', 'Automatic sky cycle')}
+          <section>
+            <label id="steeringRow" class="row">Mobile steering<select id="mobileSteering"><option value="1">Tilt</option><option value="0">Buttons</option></select></label>
+            ${check('cycle', 'Automatic sky cycle')}
             ${traffic('traffic', 'Oncoming traffic')}${traffic('outbound', 'Same direction')}
             <label class="row">Handling<select id="handling"><option value="1">Arcade</option><option value="0">Classic</option></select></label>
             ${range('sensitivity', 'Steering response', 45, 155)}${check('shake', 'Camera motion')}
@@ -276,7 +283,22 @@ export class Interface {
     input('cameraLook').title = 'Lens curvature, windshield tint and muted colors'
     input('handling').title =
       'Steer and hold the handbrake briefly to build a slide. Countersteer to catch it.'
-    setting('touchMode', matchMedia('(pointer:coarse)').matches, b => (this.touch = b))
+    const tiltButton = el<HTMLButtonElement>('tilt')
+    this.tilt = new TiltSteering(state => {
+      tiltButton.hidden = state === 'buttons'
+      tiltButton.classList.toggle('prompt', state === 'prompt')
+      tiltButton.querySelector('span')!.textContent = state === 'prompt' ? 'Enable tilt' : 'Recenter'
+      tiltButton.ariaLabel = tiltButton.title =
+        state === 'prompt' ? 'Enable tilt steering' : 'Recenter tilt steering'
+    })
+    tiltButton.onclick = async () => {
+      const notice = await this.tilt.tap()
+      if (notice) this.notify(notice)
+    }
+    const mobile = matchMedia('(pointer:coarse)').matches
+    setting('mobileSteering', Number(mobile), n => this.updateTilt(n))
+    setting('touchMode', mobile, b => (this.touch = b))
+    document.addEventListener('visibilitychange', () => this.updateTilt())
     setting('traffic', 2, n => (s.traffic.density = n))
     setting('outbound', 2, n => (s.outbound.density = n))
     const theme = new URLSearchParams(location.search).get('decor')?.toLowerCase()
@@ -339,6 +361,11 @@ export class Interface {
     document.body.classList.toggle('touch', value)
     this.view.touch = value
     this.tapped = value
+    el('steeringRow').hidden = !value
+    this.updateTilt()
+  }
+  private updateTilt(mode = Number(el<HTMLSelectElement>('mobileSteering').value)) {
+    this.tilt.enable(this.tapped && mode === 1 && !this.paused && !document.hidden)
   }
   refresh() {
     const btn = document.querySelector<HTMLButtonElement>('[data-action="KeyM"]')!
@@ -371,6 +398,7 @@ export class Interface {
   }
   showPause(value: boolean) {
     this.paused = value
+    this.updateTilt()
     document.body.classList.toggle('paused', value)
     if (value) {
       this.showPeriod()

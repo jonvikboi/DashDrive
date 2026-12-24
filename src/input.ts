@@ -290,7 +290,10 @@ export class Controls {
       i.handbrake = !!pad.buttons[0]?.pressed
       i.horn = !!pad.buttons[10]?.pressed
       i.flash = !!pad.buttons[11]?.pressed
-    } else if (this.padButtons.length) this.padButtons = []
+    } else {
+      if (this.padButtons.length) this.padButtons = []
+      i.steer = this.ui.tilt.read()
+    }
     const has = (code: string) => {
       if (this.pressed.has(code)) return true
       for (const v of this.pointer.values()) if (code === v) return true
