@@ -1,4 +1,8 @@
-DashDrive uses the following open assets.
+DashDrive asset credits
+
+Traffic models in fleet.glb, adapted from the supplied scene.glb.
+The source metadata does not identify an author or licence.
+Separated the six vehicles, closed the ambulance doors, fitted glass and lamps, rigged wheels and a trailer coupling, rescaled the geometry and repacked the textures for WebGL.
 
 Deadpool Pinball Bobblehead by EBisLit, https://sketchfab.com/ebislit
 https://sketchfab.com/3d-models/deadpool-pinball-bobblehead-48a52b7f44f14adea8cc973a8a0e1830

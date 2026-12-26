@@ -118,6 +118,8 @@ try {
       [false, 1],
       [true, 3],
       [false, 4],
+      [false, 2],
+      [true, 5],
     ]) {
       const test = new Simulation()
       test.selectRoute('canyon')
@@ -145,7 +147,10 @@ try {
       const label = incoming ? 'front' : 'rear'
       const on = capture(test, 'hit-' + label + '-' + shape)
       const visible = view.traffic.slots.filter(slot => slot.visible && slot.userData.plume?.visible).length
-      target.crashAge = 1.28
+      // Advance by exactly one smoke cycle (22 billboards every 152 ms).
+      // The hazards switch off but the plume stays identical, even against
+      // a light-coloured truck where a new cloud would darken the image.
+      target.crashAge += 22 * 0.152
       const off = capture(test, 'dark-' + label + '-' + shape)
       // Measure a change to amber at the lamp pixels. The sunlit canyon
       // behind the vehicle may also be orange in both captures.

@@ -21,6 +21,7 @@
     "test:shadows": "node tests/shadows.mjs",
     "test:optics": "node tests/optics.mjs",
     "test:traffic": "node tests/traffic.mjs",
+    "test:fleet": "node tests/fleet.mjs",
     "test:encounters": "node tests/encounters.mjs",
     "test:figures": "node tests/figures.mjs",
     "test:drive": "node tests/roadtrip.mjs",

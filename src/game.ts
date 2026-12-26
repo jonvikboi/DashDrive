@@ -24,12 +24,12 @@ export async function start(intro: Ignition) {
   if (preset !== -1) sim.setPeriod(preset)
   const sound = new Sound()
   intro.progress(0.18, 'Loading scenery')
-  const { maps, models, deadpool } = await loadAssets(fraction => {
+  const { maps, models, deadpool, vehicles } = await loadAssets(fraction => {
     intro.progress(0.18 + fraction * 0.36, 'Loading scenery')
   })
   intro.progress(0.59, 'Building world')
   await intro.paint()
-  const view = new DriveView(canvas, maps, models, deadpool)
+  const view = new DriveView(canvas, maps, models, deadpool, vehicles)
   intro.progress(0.855, 'Preparing the road')
   await view.ready
   intro.progress(0.96, 'Starting dashcam')

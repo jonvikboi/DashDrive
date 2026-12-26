@@ -1,5 +1,5 @@
 import { clamp, damp, road, smooth, type Route } from './route'
-import { clearance, fleet, pickShape, separation } from './fleet'
+import { clearance, fleet, PATROL_OFFSET, POLICE, TrafficMix, separation } from './fleet'
 import { rampSpeed } from './pavement'
 import { coastWreck, emergencyBrake, travelSpeed } from './impact'
 
@@ -42,6 +42,7 @@ export class Oncoming {
   next: number
   passes = 0
   private frequency = 2
+  private mix = new TrafficMix()
   constructor(private rng = Math.random) {
     this.next = 0.5 + this.rng() * 1.9
   }
@@ -114,10 +115,10 @@ export class Oncoming {
       if (this.next > 0) return
       const head = s + 218 + this.rng() * 19
       const speed = 18 + this.rng() * 10
-      const shape = pickShape(this.rng())
+      const shape = this.mix.pick(this.rng())
       this.spawn(head, speed, shape)
       if (this.rng() < [0, 0.09, 0.24, 0.42][this.frequency])
-        this.spawn(head + 39 + this.rng() * 36, speed * (0.94 + this.rng() * 0.06), pickShape(this.rng()))
+        this.spawn(head + 39 + this.rng() * 36, speed * (0.94 + this.rng() * 0.06), this.mix.pick(this.rng()))
       this.next = [0, 21, 5, 0.4][this.frequency] + [0, 23, 13, 4][this.frequency] * this.rng()
     }
     // Update the leading vehicle first. A second driver can brake for a
@@ -136,8 +137,12 @@ export class Oncoming {
       const spec = fleet[car.shape]
       const r = road(car.s, route)
       const scale = r.len * (1 - car.lateral * r.curve)
-      const around = stoppedAt === null ? 0 : 1 - smooth(5, 32, Math.abs(car.s - stoppedAt))
-      const lane = car.lane + (1.05 - car.lane) * around
+      // Stay clear until the entire trailer has passed the parked patrol car.
+      const gapToPatrol =
+        stoppedAt === null ? Infinity : Math.abs(car.s - stoppedAt) * scale - separation(car.shape, POLICE)
+      const around = 1 - smooth(1, 28, gapToPatrol)
+      const bypass = PATROL_OFFSET - clearance(car.shape, POLICE) - 0.24
+      const lane = car.lane + (bypass - car.lane) * around
       const gap = (car.s - s) * scale - separation(car.shape)
       const closing = car.speed + speed
       const ttc = gap / Math.max(1, closing)

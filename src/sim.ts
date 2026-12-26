@@ -15,7 +15,7 @@ import { guardrail } from './plots'
 import { Oncoming, type Arrival } from './oncoming'
 import { Suspension, WHEELBASE, rampSpeed } from './pavement'
 import { Outbound, followSpeed } from './outbound'
-import { CAR_LENGTH, CAR_WIDTH, clearance, separation } from './fleet'
+import { CAR_LENGTH, PATROL_OFFSET, POLICE, clearance, separation } from './fleet'
 import { Bobble } from './bobble'
 import { impactDrag, strike, travelSpeed } from './impact'
 import { Lightbar } from './lightbar'
@@ -631,14 +631,18 @@ export class Simulation {
     for (const car of this.traffic.cars) this.contact(car, true)
     for (const car of this.outbound.cars) this.contact(car, false)
     // The roadside assistance event is a parked vehicle on the shoulder.
-    if (stoppedAt !== null && Math.abs(stoppedAt - this.s) < CAR_LENGTH && this.lateral > 3.15 - CAR_WIDTH) {
+    if (
+      stoppedAt !== null &&
+      Math.abs(stoppedAt - this.s) < separation(POLICE) &&
+      this.lateral > PATROL_OFFSET - clearance(POLICE)
+    ) {
       this.cruise = false
       if (!this.impact) {
         this.impact = 1
         this.shake = 0.8
         this.speed *= 0.43
       }
-      this.lateral = 3.15 - CAR_WIDTH
+      this.lateral = PATROL_OFFSET - clearance(POLICE)
       this.heading = -0.125 * direction
       this.clearSlide()
     }

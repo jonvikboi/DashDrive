@@ -32,6 +32,7 @@ try {
   assert.equal(await page.inputValue('#bobblehead'), '3')
   assert.equal(await page.evaluate(() => typeof window.sim), 'undefined')
   assert.ok(urls.has(url + 'forest/deadpool.glb'))
+  assert.ok(urls.has(url + 'forest/fleet.glb'))
   assert.ok(!urls.has(url + 'models/ghost.glb'), 'the game builds Ghost procedurally')
   await page.keyboard.press('c')
   await page.waitForFunction(() => parseInt(document.getElementById('speed').textContent) > 12, null, {

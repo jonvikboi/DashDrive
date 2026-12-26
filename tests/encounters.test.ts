@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { idle, Simulation } from '../src/sim'
 import { road, random, LANE } from '../src/route'
 import { STUD, TRACK, WHEELBASE, Suspension, crossing, rampHeight } from '../src/pavement'
-import { fleet, separation, clearance, BUS, TRUCK } from '../src/fleet'
+import { fleet, separation, clearance, BUS, TRUCK, PATROL_OFFSET, POLICE } from '../src/fleet'
 import { Oncoming, hazards } from '../src/oncoming'
 import { Outbound } from '../src/outbound'
 import { trafficAudio } from '../src/acoustics'
@@ -126,7 +126,25 @@ test('oncoming warnings are selective, finite and irregular even with daytime la
   assert.ok(!s.impact && !s.traffic.cars[0]?.flash && !s.traffic.cars[0]?.horn)
 })
 
-test('all five vehicle sizes transfer momentum, roll down, stay solid and allow reverse', () => {
+test('every vehicle clears the roadside patrol until its rear bumper is past', () => {
+  const stoppedAt = 100
+  for (const [shape, spec] of fleet.entries()) {
+    const flow = new Oncoming(random(3))
+    const v = car(stoppedAt + 50, shape)
+    flow.cars = [v]
+    let observations = 0
+    for (let i = 0; i < 1000 && v.s > stoppedAt - 30; i++) {
+      flow.step(dt, 0, 0, stoppedAt, 'forest')
+      if (Math.abs(v.s - stoppedAt) > separation(shape, POLICE)) continue
+      observations++
+      assert.ok(v.lateral + clearance(shape, POLICE) < PATROL_OFFSET - 0.18, spec.name)
+      assert.ok(v.lateral - LANE > clearance(shape) + 0.25, spec.name)
+    }
+    assert.ok(observations > 20 && v.s < stoppedAt - 25)
+  }
+})
+
+test('all six vehicle sizes transfer momentum, roll down, stay solid and allow reverse', () => {
   for (const incoming of [true, false]) {
     for (let shape = 0; shape < fleet.length; shape++) {
       const s = drive()

@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Outbound, CAR_LENGTH, CAR_WIDTH, MAX_OUTBOUND } from '../src/outbound'
+import { Outbound, CAR_LENGTH, MAX_OUTBOUND } from '../src/outbound'
 import { LANE, random, road } from '../src/route'
 import { idle, Simulation } from '../src/sim'
+import { fleet, clearance, separation } from '../src/fleet'
 
 const tick = 1 / 120
 
@@ -115,20 +116,25 @@ test('two-way traffic respects separate settings, enters in the mist and remains
   assert.ok(s.traffic.cars.length && !s.outbound.cars.length)
 })
 
-test('a passed car will brake and wait when the player merges back in and stops', () => {
-  const flow = new Outbound(random(8))
-  flow.reset('canyon', 0, 0)
-  const car = flow.cars[0]
-  let s = car.s + 19
-  for (let i = 0; i < 1200; i++) {
-    const speed = Math.max(0, 26 - 5 * i * tick)
-    s += (tick * speed) / road(s, 'canyon').len
-    flow.step(tick, s, LANE, speed, 0, 'canyon')
-    assert.ok(car.s <= s - CAR_LENGTH / 1.06)
+test('a passed vehicle waits until the player clears its actual width before pulling away', () => {
+  for (const [shape, spec] of fleet.entries()) {
+    const flow = new Outbound(random(8))
+    flow.reset('canyon', 0, 0)
+    const car = flow.cars[0]
+    car.shape = shape
+    let s = car.s + 19
+    for (let i = 0; i < 1200; i++) {
+      const speed = Math.max(0, 26 - 5 * i * tick)
+      s += (tick * speed) / road(s, 'canyon').len
+      flow.step(tick, s, LANE, speed, 0, 'canyon')
+      assert.ok(car.s <= s - separation(shape) / 1.06, spec.name)
+    }
+    const edge = car.lateral + clearance(shape)
+    for (let i = 0; i < 180; i++) flow.step(tick, s, edge - 0.035, 0, 0, 'canyon')
+    assert.ok(car.speed < 0.12 && car.brake > 0.95, spec.name)
+    for (let i = 0; i < 180; i++) flow.step(tick, s, edge + 0.035, 0, 0, 'canyon')
+    assert.ok(car.speed > 2.5 && car.brake < 0.005, spec.name)
   }
-  assert.ok(car.speed < 0.12 && car.brake > 0.95)
-  for (let i = 0; i < 180; i++) flow.step(tick, s, LANE + CAR_WIDTH + 0.32, 0, 0, 'canyon')
-  assert.ok(car.speed > 2.5 && car.brake < 0.005)
 })
 
 test('cruise holds a gap on a wet road and hands the wheel back on the first steering input', () => {

@@ -1,7 +1,7 @@
 uniform sampler2D tTar, tNormal, tSurface, tGravel;
 uniform int uTailCount;
 uniform vec4 uTails[2],uTailDir[2];
-uniform float uTailBeam[2],uTailLength[2];
+uniform vec4 uForwardLights[2],uForwardDir[2];
 uniform int uWarningCount;
 uniform vec4 uWarnings[2],uWarningDir[2];
 float strip(float x,float range){
@@ -97,11 +97,14 @@ void main(){
     float side=abs(dot(delta.xz,vec2(dir.z,-dir.x)));
     if(back<0.){
       // Dipped lamps pick out the next patch of pavement ahead of the car.
-      float z=-back-uTailLength[i];
-      if(z>0.&&z<46.&&uTailBeam[i]>0.){
-        float beam=exp(-sq((side-.62)/(.73+z*.171))-sq((delta.y+z*dir.y-.52)/(.6+z*.08)));
+      vec3 aim=uForwardDir[i].xyz;
+      vec3 offset=vP-uForwardLights[i].xyz;
+      float z=dot(offset,aim);
+      if(z>0.&&z<46.&&uForwardLights[i].w>0.){
+        float across=abs(dot(offset.xz,vec2(aim.z,-aim.x)))-uForwardDir[i].w;
+        float beam=exp(-sq(across/(.73+z*.171))-sq((offset.y-z*aim.y+.52)/(.6+z*.08)));
         float throwLight=smoothstep(0.,2.,z)*(1.-smoothstep(21.,46.,z))/(1.+sq(z/15.));
-        color+=vec3(1.,.94,.84)*uTailBeam[i]*beam*throwLight*(surface+.085);
+        color+=vec3(1.,.94,.84)*uForwardLights[i].w*beam*throwLight*(surface+.085);
       }
       continue;
     }
@@ -131,6 +134,26 @@ void main(){
       }
     }
     color+=vec3(1.,.015,.019)*uTails[i].w*(trail+.16*spill*(.23+wet))*(1.-gravel);
+  }
+  // Reflect each bank separately on the wet film. Tilt the reflection by
+  // the local road normal and break it into streaks on the rough aggregate.
+  if(wet>.001 && uResponders>0){
+    for(int i=0;i<4;i++){
+      if(i>=uResponders)break;
+      vec3 delta=uBars[i].xyz-vP;
+      float path=-dot(delta.xz,eye.xz);
+      if(path<=.15||path>57.)continue;
+      float crossRay=dot(delta.xz,vec2(eye.z,-eye.x));
+      float width=.145+.012*path+.098*wet;
+      if(abs(crossRay)>3.6*width)continue;
+      float ribs=noise(m*vec2(9.,48.))-.5;
+      float slope=dot(delta,normalize(vN))/max(.32,path)-dot(eye,normalize(vN));
+      float glint=exp(-sq((slope+tex.y*.08+ribs*.18)/(.093+.076*wet)));
+      float stripe=exp(-sq((crossRay+tex.x*.147+ribs*.24)/width));
+      float broken=sat(.62+1.29*ribs+1.54*(tile+grain-.64));
+      float trail=(.096+glint)*stripe*(.21+broken)*(.24*wet+1.51*pool);
+      color+=uStrobes[i]*uBars[i].w*trail*(1.-smoothstep(15.,57.,path));
+    }
   }
   // Parked hazards illuminate the two corners nearest the driver. Keep
   // diffuse spill short and break up the wet reflection on the aggregate.

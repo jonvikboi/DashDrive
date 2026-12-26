@@ -229,6 +229,7 @@ export class Interface {
           <section>
             <label class="row">Graphics<select id="graphics"><option value="-1">Automatic</option><option value="0">Performance</option><option value="1">Balanced</option><option value="2">High</option></select></label>
             ${range('cameraLook', 'Dashcam look')}${range('filter', 'VHS grain')}${range('motionBlur', 'Motion blur')}${range('bloom', 'Headlight bloom')}
+            ${check('trafficStrobes', 'Emergency strobes')}
             <label class="row">Bobblehead<select id="bobblehead"><option value="2">Ghost</option><option value="3">Deadpool</option><option value="1">Raccoon</option><option value="0">Off</option></select></label>
             ${range('volume', 'Sound level')}${check('touchMode', 'Touch controls')}
           </section>
@@ -301,6 +302,8 @@ export class Interface {
     document.addEventListener('visibilitychange', () => this.updateTilt())
     setting('traffic', 2, n => (s.traffic.density = n))
     setting('outbound', 2, n => (s.outbound.density = n))
+    setting('trafficStrobes', true, b => (view.trafficStrobes = b))
+    input('trafficStrobes').title = 'Flashing lights on police cars and ambulances in traffic'
     const theme = new URLSearchParams(location.search).get('decor')?.toLowerCase()
     prefs.decor = decoration(DECOR.some(name => name.toLowerCase() === theme) ? theme : prefs.decor)
     setting('decor', 0, n => (view.decor = decoration(n)))

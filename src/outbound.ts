@@ -1,6 +1,6 @@
 import type { Arrival } from './oncoming'
 import { coastWreck, travelSpeed } from './impact'
-import { CAR_LENGTH, clearance, fleet, pickShape, separation } from './fleet'
+import { CAR_LENGTH, clearance, fleet, TrafficMix, separation } from './fleet'
 import { rampSpeed } from './pavement'
 import { clamp, damp, LANE, road, type Route } from './route'
 
@@ -51,6 +51,7 @@ export class Outbound {
   cars: Driver[] = []
   overtakes = 0
   private frequency = 2
+  private mix = new TrafficMix()
   private untilNext = 0
   constructor(private rng = Math.random) {
     this.reset('trip', 0, 0)
@@ -78,7 +79,7 @@ export class Outbound {
     const lane = LANE - 0.18 + this.rng() * 0.31
     const pace = 19.8 + 6.8 * this.rng()
     const cornerGrip = 2.85 + 0.8 * this.rng()
-    const shape = pickShape(this.rng())
+    const shape = this.mix.pick(this.rng())
     const freeSpeed = pace * (fleet[shape].heavy ? 0.84 : 1)
     const car: Driver = {
       s,

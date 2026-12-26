@@ -14,6 +14,9 @@ uniform vec2 uPolice;
 uniform vec2 uSweep,uRunoff;
 uniform int uCars;
 uniform vec4 uLenses[4];
+uniform int uResponders;
+uniform vec4 uBarLenses[4];
+uniform vec3 uStrobes[4];
 uniform vec3 uCarColor[2];
 float sat(float x){return clamp(x,0.,1.);}
 float hash(vec2 a){
@@ -65,11 +68,11 @@ vec3 exposeMotion(vec2 uv,vec3 color){
 }
 // Scatter on laminated glass follows the projected lamp, including on banked
 // bends. The scene's depth cuts the flare off behind slopes, posts and trees.
-vec3 passingGlare(vec2 q,float bead,float filmLevel){
+vec3 passingGlare(vec2 q,float bead,float filmLevel,bool bar){
   vec3 g=vec3(0.);
   for(int i=0;i<4;i++){
-    if(i>=uCars*2)break;
-    vec4 lamp=uLenses[i];
+    if(i>=(bar?uResponders:uCars*2))break;
+    vec4 lamp=bar?uBarLenses[i]:uLenses[i];
     if(lamp.w<=.001)continue;
     float edge=max(abs(lamp.x-.5),abs(lamp.y-.5));
     if(edge>=.501)continue;
@@ -89,7 +92,8 @@ vec3 passingGlare(vec2 q,float bead,float filmLevel){
     float trace=exp(-abs(d.x-.21*d.y)/(.0027+.005*wet)-abs(d.y)/.083);
     float drops=bead*1.37*exp(-radius*6.7);
     float spread=core+veil+glint+trace*(.032+.14*wet)+drops;
-    g+=uCarColor[i/2]*power*spread*(1.-smoothstep(.31,.53,radius));
+    vec3 hue=bar?uStrobes[i]*1.38:uCarColor[i/2];
+    g+=hue*power*spread*(1.-smoothstep(.31,.53,radius));
   }
   return g;
 }
@@ -357,7 +361,8 @@ void main(){
   c+=vec3(.035,.045,.052)*reflection*(.26+uDay*.68);
   float shaft=pow(max(0.,1.-abs(scr.y-.32+.08*scr.x)),12.);
   c+=vec3(.026,.032,.037)*shaft*(1.-uDay)*smoothstep(.045,.45,c.g);
-  if(uCars>0)c+=passingGlare(q,bead,filmLevel);
+  if(uCars>0)c+=passingGlare(q,bead,filmLevel,false);
+  if(uResponders>0)c+=passingGlare(q,bead,filmLevel,true);
   if(uPolice.x+uPolice.y>.001){
     float corners=smoothstep(.15,.54,abs(d.x));
     float reflectionStrength=.074*exp(-sq((uv.y-.21)*5.))+.097*exp(-sq((uv.y-1.)*3.4));

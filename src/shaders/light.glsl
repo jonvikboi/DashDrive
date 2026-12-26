@@ -8,7 +8,9 @@ uniform vec2 uBlink;
 uniform vec2 uPolice;
 uniform mat4 uShadowProj;
 uniform highp sampler2DShadow uShadowMap;
-uniform vec4 uBeacon;
+uniform int uResponders;
+uniform vec4 uBars[4];
+uniform vec3 uStrobes[4];
 uniform int uCars;
 uniform vec4 uCarLights[2],uCarDir[2];
 uniform vec3 uCarColor[2];
@@ -127,12 +129,23 @@ vec3 ambient(){
   sky=mix(sky,vec3(.522,.569,.618),uOvercast);
   return mix(vec3(.048,.057,.091),sky,uDay)+(uDusk+uSunrise*.89)*vec3(.139,.091,.088)+vec3(.56,.62,.82)*uFlash;
 }
-vec3 visitor(vec3 p){
+// Horizontal lightbar optics, plus weaker spill below the roofline. Use
+// the same two coloured sources on the verge, car bodies and road.
+vec3 responseLight(vec3 p){
   vec3 light=vec3(0.);
-  if(uBeacon.w>.0){
-    vec3 d=p-uBeacon.xyz;
-    light+=vec3(1.,.37,.042)*uBeacon.w/(1.+dot(d,d)*.137);
+  for(int i=0;i<4;i++){
+    if(i>=uResponders)break;
+    vec3 d=p-uBars[i].xyz;
+    float r2=dot(d,d);
+    if(r2>625.)continue;
+    float band=1.-smoothstep(.23,1.,abs(d.y)*inversesqrt(1.+r2));
+    float falloff=(1.-smoothstep(110.,625.,r2))/(1.+.126*r2);
+    light+=uStrobes[i]*uBars[i].w*(.57+1.29*band)*falloff;
   }
+  return light;
+}
+vec3 visitor(vec3 p){
+  vec3 light=responseLight(p);
   for(int i=0;i<2;i++){
     if(i>=uCars)break;
     vec3 d=p-uCarLights[i].xyz;

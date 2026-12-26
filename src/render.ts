@@ -3,6 +3,7 @@ import type { Simulation } from './sim'
 import { clamp, point, road, visibilityRange } from './route'
 import { canopyAtlas, shaders, type Maps, type Models, type Uniforms } from './assets'
 import { Traffic } from './traffic'
+import type { Vehicle } from './vehicle'
 import { Dashboard } from './dashboard'
 import type { Deadpool } from './deadpool'
 import { Forest } from './world'
@@ -60,13 +61,20 @@ export class DriveView {
   quality = -1
   cameraLook = 0.78
   filter = 0.23
+  trafficStrobes = true
   motion = true
   motionBlur = 0.45
   bobblehead = 2
   decor: Decor = 0
   touch = false
   stats = { fps: 0, calls: 0, triangles: 0, width: 0, height: 0, quality: 2 }
-  constructor(canvas: HTMLCanvasElement, maps: Maps, models: Models, deadpool: Deadpool) {
+  constructor(
+    canvas: HTMLCanvasElement,
+    maps: Maps,
+    models: Models,
+    deadpool: Deadpool,
+    vehicles: Vehicle[],
+  ) {
     const gl = new T.WebGLRenderer({
       canvas,
       antialias: false,
@@ -119,7 +127,10 @@ export class DriveView {
     ])
       u['u' + key] = { value: 0 }
     for (const key of ['Sun', 'Light', 'Dir', 'Right', 'Viewer']) u['u' + key] = { value: new T.Vector3() }
-    u.uBeacon = { value: new T.Vector4(0, 0, 0, 0) }
+    u.uResponders = { value: 0 }
+    u.uBars = { value: Array.from({ length: 4 }, () => new T.Vector4()) }
+    u.uStrobes = { value: Array.from({ length: 4 }, () => new T.Vector3()) }
+    u.uBarLenses = { value: Array.from({ length: 4 }, () => new T.Vector4()) }
     u.uHorizon = { value: 185 }
     u.uCars = { value: 0 }
     u.uCarHigh = { value: new Float32Array(2) }
@@ -127,8 +138,8 @@ export class DriveView {
     u.uWarnings = { value: [new T.Vector4(), new T.Vector4()] }
     u.uWarningDir = { value: [new T.Vector4(), new T.Vector4()] }
     u.uTailCount = { value: 0 }
-    u.uTailLength = { value: new Float32Array(2) }
-    u.uTailBeam = { value: new Float32Array(2) }
+    u.uForwardLights = { value: [new T.Vector4(), new T.Vector4()] }
+    u.uForwardDir = { value: [new T.Vector4(), new T.Vector4()] }
     u.uTails = { value: [new T.Vector4(), new T.Vector4()] }
     u.uTailDir = { value: [new T.Vector4(), new T.Vector4()] }
     u.uCarLights = { value: [new T.Vector4(), new T.Vector4()] }
@@ -148,7 +159,7 @@ export class DriveView {
     this.forest = new Forest(this.world, models, mats, this.queue)
     this.pacific = new Pacific(this.world, u, maps, mats.marine, this.queue)
     this.vistas = new Vistas(this.world, mats, this.queue)
-    this.traffic = new Traffic(this.world, u)
+    this.traffic = new Traffic(this.world, u, vehicles)
     this.dashboard = new Dashboard(u, deadpool)
     this.rain = new Rain(this.world, u)
     const sky = new T.Mesh(
@@ -468,7 +479,7 @@ export class DriveView {
       .multiplyScalar(sim.speed)
     this.pacific.update(sim, origin, quality, u.uHorizon.value)
     this.vistas.update(sim.s, sim.route, origin, u.uHorizon.value)
-    this.traffic.update(sim, origin, cam)
+    this.traffic.update(sim, origin, cam, this.trafficStrobes)
     this.shadowPass(sim, origin, quality)
     this.rain.update(sim, quality)
     gl.setRenderTarget(this.buffer)

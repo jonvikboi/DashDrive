@@ -4,11 +4,11 @@ An endless browser driving simulator seen through a dashcam. Follow the glow of 
 
 [Quick start](#quick-start) · [Controls](#handling-and-drifting) · [Holiday lights](#holiday-lights) · [Dashboard figures](#dashboard-figures) · [Deploy to Vercel](VERCEL.md) · [Development](#develop)
 
-![Night drive through Pine Forest with twin brake-light reflections on wet asphalt](docs/pine-forest.jpg)
+![Police car and oncoming ambulance reflected on a wet forest road](docs/pine-forest.jpg)
 
 | Red Canyon | Pacific Coast |
 | --- | --- |
-| ![Passing a car in the canyon with Deadpool on the dashboard](docs/red-canyon.jpg) | ![Coastal road with Ghost on the dashboard](docs/pacific-coast.jpg) |
+| ![Following a sedan past a semi in Red Canyon with Deadpool on the dashboard](docs/red-canyon.jpg) | ![Box truck and bus on the Pacific Coast with Ghost on the dashboard](docs/pacific-coast.jpg) |
 
 ## Quick start
 
@@ -41,9 +41,11 @@ Use **A** and **D** to steer, **S** to brake and **R** to recover. You control t
 
 You can press **C** while holding **W**, then release **W**. A fresh press of **W** returns control to you.
 
+Both lanes now carry sedans, police cruisers, ambulances, box trucks, buses and articulated semis. Each direction draws from its own shuffled mix. Allow extra room for a semi's trailer as it follows the cab around a bend.
+
 Slower vehicles keep left. Move into the right lane when it is clear, then steer back left once the whole car is past. Clean passes appear in the pause menu. Cruise matches the speed of the car in front and resumes the set speed when the lane clears. Take the wheel to overtake.
 
-Oncoming drivers flash their high beams in short, uneven bursts and sound the horn if you stay in their path. They may brake and move towards the verge. Allow extra room when passing a long coach or box truck.
+Oncoming drivers flash their high beams in short, uneven bursts and sound the horn if you stay in their path. They may brake and move towards the verge.
 
 A hard rear impact transfers speed into the vehicle ahead. A head-on hit can knock you backwards, especially against a truck or coach. Both vehicles roll out under braking. You can steer through the slowdown. If you held the accelerator through the hit, steer clear or release it and press again to drive. Only the damaged traffic vehicle smokes and flashes its hazards. Once it stops, it stays solid. Hold **S** to back away or press **R** for manual recovery. A gentle tap costs speed and cancels a clean pass.
 
@@ -136,7 +138,9 @@ Try the first left bend in Pine Forest at about 60 km/h. Steer with **A**, hold 
 | U | | Keep only the bottom dashcam stamp and any touch controls |
 | Esc, P or / | Start | Pause or resume |
 
-**Police lights** use flashing red and blue light. They start off. Turning the lights on leaves the siren silent, and switching them off also stops the siren. The lightbar button at the top right reveals the flash pattern and siren controls. With a standard controller, View is the left centre button, also called Back or Select.
+**Emergency strobes** are on by default for traffic. Police cars flash their roof bars and grille lights. Ambulances alternate front, side and rear banks, with white scene lights and amber warnings at the back. The flashes light nearby cars and guardrails and reflect in wet asphalt. Turn off **Esc → Settings → Emergency strobes** to disable these flashes on passing vehicles and the roadside patrol car.
+
+**Your police lights** use flashing red and blue light. They start off. Turning the lights on leaves the siren silent, and switching them off also stops the siren. The lightbar button at the top right reveals the flash pattern and siren controls. With a standard controller, View is the left centre button, also called Back or Select.
 
 **Mobile steering** defaults to **Tilt** on phones and tablets. Hold the device comfortably, tap **Enable tilt** if prompted, then tip the left or right edge down to steer. Use the onscreen pedals and handbrake as usual. Tap **Recenter** to set a new straight-ahead position.
 
@@ -147,7 +151,7 @@ Choose **Settings → Mobile steering → Buttons** to keep the arrows. Your cho
 - The timestamp uses the device's local date and time. Coordinates track the simulated car in degrees and decimal minutes, starting from the reference fix. The game never requests your location or camera. The REC light and timer simulate a dashcam display.
 - The sky follows an 18-minute loop. Sunrise unfolds naturally between Midnight and Midday. Only Midnight, Midday, Overcast and Sunset are selectable. Freeze the sky at any point by disabling the automatic cycle in Settings.
 - Set **Oncoming traffic** and **Same direction** independently to Off, Light, Normal or Busy. To practise passing, try Red Canyon with **Same direction** set to Busy and **Oncoming traffic** set to Light.
-- Traffic switches its headlights and running lights off at dawn and back on at sunset. **L** controls your own lamps independently. From the starting high beams, press **L** twice to select low beams. Each lamp casts a curved cutoff, with a brighter central patch and extra reach over the left verge. Watch the two rear lights and high centre light brighten as drivers slow for corners, including in daylight. Rain and standing water stretch their reflections across the asphalt.
+- Traffic switches its headlights and running lights off at dawn and back on at sunset. **L** controls your own lamps independently. From the starting high beams, press **L** twice to select low beams. Each lamp casts a curved cutoff, with a brighter central patch and extra reach over the left verge. Watch the brake lights brighten as drivers slow for corners, including in daylight. Rain and standing water stretch their reflections across the asphalt.
 - Lens softness, colour, noise and exposure apply across the cabin and scenery. The hood and dashboard stay steady during high-speed motion blur, and passing lights catch the dashboard figure.
 - Watch for eight unusual warning signs. Pointing the headlights at the reflective yellow panels makes them glow. One sign has an opinion about the horn.
 - Every 5–10 minutes of driving, a shower, thunderstorm, fog bank or roadside assistance vehicle can appear. Each draw excludes the last encounter. The countdown stops while paused or parked. A manual weather preview starts a new countdown.
@@ -183,6 +187,7 @@ Use `npm.cmd` if Windows blocks `npm.ps1`. For hosting, [follow the Vercel guide
 | `npm run test:camera` | Check lens settings, grain, color, and depth-based speed blur at all three detail levels |
 | `npm run test:optics` | Measure road illumination, glare, police lighting, bloom and the four sky presets in WebGL |
 | `npm run test:traffic` | Check brake lamps and wet reflections at all three graphics levels, the dashboard spring and touch layout |
+| `npm run test:fleet` | Check all six models in both lanes, emergency strobes, daylight visibility, roadside spill and wet reflections in Chrome |
 | `npm run test:encounters` | Measure the low-beam cutoff, warning flashes, hazards and smoke, then check horn, tyre and impact audio in Chrome |
 | `npm run test:shadows` | Check moving shadows with the player parked at each graphics level |
 | `npm run test:biomes` | Check road selection, drift, houses, lit windows, waves, boats, wakes and traffic lights in Chrome |
@@ -202,7 +207,7 @@ Set `BROWSER_CHANNEL=msedge` to run the browser tests with Microsoft Edge. Test 
 - `src/route.ts` and `src/world.ts` stream a deterministic road in 32-metre sections. Nearby 3D trees transition to distant canopy images rendered from the same meshes. A worker prepares 512-metre landscape blocks, house meshes and shoreline maps ahead of the car. The main thread can build a missing block synchronously after a jump. Objects fade out with distance and the horizon fog matches across terrain, sky and water.
 - `src/plots.ts` plans lots and grades the terrain. `src/houses.ts` builds a single indexed mesh per address. Each property shares its entrance and setback with the guardrails, sign placement and foliage. The same lighting and shadow passes cover the road and the buildings.
 - `src/coast.ts`, `src/shore.ts` and the ocean shaders animate seven crossing Gerstner waves. `src/navigation.ts` samples the same swell under the hulls in `src/marine.ts`. The ocean shader draws bow waves and prop wash from the vessels’ positions. Balanced and High add screen-space reflections to the sea and swimming pools.
-- `src/oncoming.ts` and `src/outbound.ts` manage traffic. `src/fleet.ts` shares vehicle masses and dimensions. `src/impact.ts` resolves impacts using relative velocity, mass and a small rebound, then applies rolling resistance and wet braking. `src/vehicle.ts` and `src/commercial.ts` build the sedan, crossover, coupé, box truck and coach. Each vehicle uses a merged body mesh with moving wheels. Disabled vehicles add a single instanced smoke draw and pulse their indicators.
+- `src/oncoming.ts` and `src/outbound.ts` manage traffic. `src/fleet.ts` shares vehicle masses and dimensions. `src/impact.ts` resolves impacts using relative velocity, mass and a small rebound, then applies rolling resistance and wet braking. `src/vehicle.ts` places each body and the semi's articulated trailer on the road. `src/traffic.ts` draws each vehicle as a single textured mesh with rolling wheels and working lamps. `src/emergency.ts` synchronises emergency light patterns, coloured spill, reflections and windshield glare. The nearest two active lightbars illuminate the scene. Disabled vehicles add a single instanced smoke draw and pulse their indicators.
 - `src/pavement.ts` defines the shape and placement of bumps, humps and studs. It checks the path of each tyre at 120 Hz and feeds the suspension, lamps, camera, dashboard figure and stereo sounds. `src/world.ts` builds the matching geometry. `src/signs.ts` draws the warnings and `src/lightbar.ts` drives the police light patterns.
 - `src/mascot.ts` builds the racing raccoon and supplies geometry helpers. `src/ghost.ts` and `src/ghost-mask.ts` make the vinyl Ghost figure from the supplied front photograph. The back and hidden surfaces are inferred. `src/deadpool.ts` reads the prepared model's neck and arm joints. `src/bobble.ts` advances the damped springs at 120 Hz. `src/dashboard.ts` renders only the selected figure in two draw calls. Lens effects and bloom run after compositing the entire cabin.
 - `src/render.ts` runs Three.js and WebGL 2. `src/bloom.ts` adapts the [Babylon.js bloom shaders](https://doc.babylonjs.com/features/featuresDeepDive/postProcesses/defaultRenderingPipeline) to the same graphics context. The highlight mask feeds two sizes of Gaussian blur. Headlights and both indicator lamps project light onto the scene before bloom.
@@ -212,6 +217,8 @@ Set `BROWSER_CHANNEL=msedge` to run the browser tests with Microsoft Edge. Test 
 - `src/motor.js`, `src/acoustics.ts` and `src/sound.ts` synthesize the engine, tyres, impacts, weather, switches, siren and surf with Web Audio. Traffic has separate engine and horn pitches, stereo placement, and Doppler shifts from the speed of approach.
 
 ## Models and credits
+
+The six traffic vehicles in [fleet.glb](public/forest/fleet.glb) come from the supplied `scene.glb`. Its metadata contains no author or licence information. The original scene is only needed to regenerate the asset with `node tools/prepare-fleet.mjs "path/to/scene.glb"`. This checks the source hash, separates and scales the vehicles, closes the ambulance's side and rear doors, fits the wheels, glass and lights, and packs the textures for WebGL.
 
 [Deadpool Pinball Bobblehead](https://sketchfab.com/3d-models/deadpool-pinball-bobblehead-48a52b7f44f14adea8cc973a8a0e1830) by [EBisLit](https://sketchfab.com/ebislit) is credited under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) in the supplied model. The adaptation separates connected parts, keeps both eyes attached to the mask, adds a neck joint, weights the three coils and adds a short animation. The original textures are repacked and reduced for the browser. The model's source and attribution are embedded in the adapted GLB.
 

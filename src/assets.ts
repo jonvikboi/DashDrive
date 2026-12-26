@@ -2,6 +2,7 @@ import * as T from 'three'
 import { cols, rows, drawOddSigns } from './signs'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { deadpoolFigure } from './deadpool'
+import { readFleet } from './vehicle'
 import { LOT_LIGHTS } from './houses'
 import vert from './shaders/world.vert?raw'
 import { lighting as light } from './atmosphere'
@@ -53,7 +54,7 @@ export async function loadAssets(progress: (n: number) => void) {
   const models: Models = {}
   const loader = new T.TextureLoader()
   let loaded = 0
-  const advance = () => progress(++loaded / (keys.length + 2))
+  const advance = () => progress(++loaded / (keys.length + 3))
   const assetUrl = (file: string) => import.meta.env.BASE_URL + 'forest/' + file
   const all = keys.map(async key => {
     const texture = await loader.loadAsync(assetUrl(key + '.webp'))
@@ -78,9 +79,16 @@ export async function loadAssets(progress: (n: number) => void) {
     advance()
     return figure
   })
-  const [deadpool] = await Promise.all([toy, gltf, ...all])
+  const traffic = new GLTFLoader().loadAsync(assetUrl('fleet.glb')).then(g => {
+    const vehicles = readFleet(g.scene)
+    // Include vehicle atlases in the renderer's startup upload budget.
+    vehicles.forEach((car, i) => (maps['vehicle' + i] = car.map))
+    advance()
+    return vehicles
+  })
+  const [deadpool, vehicles] = await Promise.all([toy, traffic, gltf, ...all])
   maps.sign = signs()
-  return { maps, models, deadpool }
+  return { maps, models, deadpool, vehicles }
 }
 function signs() {
   const canvas = document.createElement('canvas')
