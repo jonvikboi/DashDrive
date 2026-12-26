@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Oncoming } from '../src/oncoming'
-import { separation } from '../src/fleet'
+import { clearance, fleet, isResponder, separation } from '../src/fleet'
 import { Outbound } from '../src/outbound'
 import { hornSign, roadsideSign, oddSignCount } from '../src/signs'
 import { wheelInput } from './wheel.mjs'
 import { DAY_SECONDS, Encounters, idle, OUTER_VERGE, Simulation } from '../src/sim'
-import { gps, LANE, START_LANE, point, random, road, timestamp } from '../src/route'
+import { gps, LANE, RAIL, START_LANE, point, random, road, timestamp } from '../src/route'
 function run(s: Simulation, seconds: number, input: Partial<ReturnType<typeof idle>> = {}) {
   const frame = { ...idle(), ...input }
   for (let k = 0; k < Math.round(seconds * 120); k++) s.step(1 / 120, frame)
@@ -349,12 +349,20 @@ test('opposing traffic runs alongside a storm, stays on its side and respects th
     const cars = s.traffic.cars
     if (cars.length === 2) {
       pairs++
-      assert.ok(cars[1].s - cars[0].s > 17)
+      const [a, b] = cars
+      if (cars.some(v => isResponder(v.shape))) {
+        assert.ok(
+          b.s - a.s >= separation(a.shape, b.shape) ||
+            Math.abs(a.lateral - b.lateral) > clearance(a.shape, b.shape),
+        )
+      } else assert.ok(b.s - a.s > 17)
     }
     for (const car of cars) {
       shapes.add(car.shape)
       paints.add(car.paint)
-      assert.ok(car.lateral > 1.8 && car.lateral < 2.2)
+      assert.ok(car.lane > 1.8 && car.lane < 2.2)
+      assert.ok(car.lateral + fleet[car.shape].width / 2 < RAIL)
+      assert.ok(car.lateral >= (isResponder(car.shape) ? 0.43 : car.lane - 0.001))
       closest = Math.min(closest, Math.abs(car.s))
     }
   }

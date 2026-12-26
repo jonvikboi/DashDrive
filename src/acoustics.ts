@@ -1,4 +1,4 @@
-import { BUS, fleet } from './fleet'
+import { AMBULANCE, BUS, fleet, isResponder } from './fleet'
 import { travelSpeed } from './impact'
 import type { RoadHit } from './pavement'
 import { clamp, smooth } from './route'
@@ -50,7 +50,15 @@ export function strikeWave(kind: Strike, samples: Float32Array, rate: number, rn
   }
 }
 
+// Keep oscillator phases attached to the vehicle when two drivers swap order.
+const ids = new WeakMap<object, number>()
+let nextId = 0
 export type Motorist = {
+  id: number
+  siren: number
+  ambulance: boolean
+  doppler: number
+  clarity: number
   tone: number
   power: number
   horn: number
@@ -80,8 +88,11 @@ export function trafficAudio(s: Simulation) {
       const side = (x * cos - z * sin) / distance
       const forward = (z * cos + x * sin) / distance
       const relative = travelSpeed(car, incoming) - s.speed * Math.cos(s.heading - s.slip)
-      const radial = (relative * z - s.speed * Math.sin(s.heading - s.slip) * x) / distance
-      const doppler = clamp(343 / (343 + radial), 0.74, 1.39)
+      // Project source and listener velocities separately onto the sound ray.
+      const bearing = s.heading - s.slip
+      const observer = (s.speed * (z * Math.cos(bearing) + x * Math.sin(bearing))) / distance
+      const source = (travelSpeed(car, incoming) * z + (car.laneSpeed ?? 0) * x) / distance
+      const doppler = clamp((343 + observer) / (343 + source), 0.74, 1.39)
       const pan = clamp(side * 1.21, -1, 1)
       const across = Math.max(0, Math.abs(z) - spec.length * 0.37)
       const gain =
@@ -97,7 +108,33 @@ export function trafficAudio(s: Simulation) {
         (1 + 0.51 * s.events.rain)
       const horn = (car.horn ?? 0) * (0.19 + 0.69 / (1 + distance * 0.026)) * (1 - smooth(119, 150, distance))
       const hz = (car.shape === BUS ? 284 : diesel ? 165 : 382) * (1 + car.tint * 0.084) * doppler
-      voices.push({ tone: pitch * (1 + car.tint * 0.157) * doppler, power, horn, hz, pan, air, diesel })
+      // Sirens carry further than rolling noise. A rear window and the cabin
+      // soften the upper harmonics as the speaker turns away from the listener.
+      const facing = ((incoming ? 1 : -1) * z) / distance
+      const clarity = (0.42 + 0.58 * smooth(-0.85, 0.6, facing)) / (1 + distance * 0.014)
+      const siren =
+        !damaged && isResponder(car.shape)
+          ? ((1 - smooth(95, 150, distance)) * (0.63 + 0.37 * clarity)) / Math.hypot(1, distance / 17)
+          : 0
+      let id = ids.get(car)
+      if (id === undefined) {
+        id = ++nextId
+        ids.set(car, id)
+      }
+      voices.push({
+        id,
+        siren,
+        ambulance: car.shape === AMBULANCE,
+        doppler,
+        clarity,
+        tone: pitch * (1 + car.tint * 0.157) * doppler,
+        power,
+        horn,
+        hz,
+        pan,
+        air,
+        diesel,
+      })
     }
   }
   return voices

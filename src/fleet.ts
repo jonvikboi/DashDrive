@@ -6,6 +6,7 @@ export const AMBULANCE = 2
 export const TRUCK = 3
 export const BUS = 4
 export const SEMI = 5
+export const isResponder = (shape: number) => shape === POLICE || shape === AMBULANCE
 export const fleet = [
   { name: 'Sedan', mass: 1560, length: 4.52, width: 1.9, heavy: false },
   { name: 'Police', mass: 1840, length: 5.26, width: 1.94, heavy: false },

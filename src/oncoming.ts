@@ -1,5 +1,6 @@
 import { clamp, damp, road, smooth, type Route } from './route'
-import { clearance, fleet, PATROL_OFFSET, POLICE, TrafficMix, separation } from './fleet'
+import { giveWay, leaderOf } from './priority'
+import { clearance, fleet, PATROL_OFFSET, POLICE, TrafficMix, separation, isResponder } from './fleet'
 import { rampSpeed } from './pavement'
 import { coastWreck, emergencyBrake, travelSpeed } from './impact'
 
@@ -22,6 +23,7 @@ export type Arrival = {
   paint: number
   tint: number
   freeSpeed?: number
+  laneSpeed?: number
   warning?: Warning
   flash?: number
   horn?: number
@@ -59,7 +61,7 @@ export class Oncoming {
     const lane = 1.83 + this.rng() * 0.34
     this.cars.push({
       s,
-      speed: speed * (fleet[shape].heavy ? 0.84 : 1),
+      speed: isResponder(shape) ? Math.max(27, speed * 1.15) : speed * (fleet[shape].heavy ? 0.84 : 1),
       lane,
       lateral: lane,
       shape,
@@ -108,6 +110,7 @@ export class Oncoming {
     lateral = -1.88,
     speed = 0,
     wet = rain,
+    opposite?: Arrival[],
   ) {
     if (!this.frequency) return
     if (!this.cars.length) {
@@ -116,16 +119,24 @@ export class Oncoming {
       const head = s + 218 + this.rng() * 19
       const speed = 18 + this.rng() * 10
       const shape = this.mix.pick(this.rng())
-      this.spawn(head, speed, shape)
-      if (this.rng() < [0, 0.09, 0.24, 0.42][this.frequency])
-        this.spawn(head + 39 + this.rng() * 36, speed * (0.94 + this.rng() * 0.06), this.mix.pick(this.rng()))
+      if (
+        this.rng() < [0, 0.09, 0.24, 0.42][this.frequency] ||
+        (isResponder(shape) && this.frequency >= 2 && this.rng() < 0.45)
+      ) {
+        const second = this.mix.pick(this.rng())
+        // Give the responding unit a civilian to catch, with time to pull over.
+        const trailing = isResponder(shape) ? shape : second
+        this.spawn(head, speed, isResponder(shape) ? second : shape)
+        const gap = isResponder(trailing) ? 34 + this.rng() * 14 : 39 + this.rng() * 36
+        this.spawn(head + gap, speed * (0.94 + this.rng() * 0.06), trailing)
+      } else this.spawn(head, speed, shape)
       this.next = [0, 21, 5, 0.4][this.frequency] + [0, 23, 13, 4][this.frequency] * this.rng()
     }
     // Update the leading vehicle first. A second driver can brake for a
     // hazard ahead, including the first vehicle after an impact.
     for (let i = 0; i < this.cars.length; i++) {
       const car = this.cars[i]
-      if (car.s < s - 24 || car.s > s + 350) {
+      if (car.s < s - (isResponder(car.shape) ? 96 : 24) || car.s > s + 350) {
         this.cars.splice(i--, 1)
         if (car.crashAge === undefined && car.s < s) this.passes++
         continue
@@ -141,12 +152,12 @@ export class Oncoming {
       const gapToPatrol =
         stoppedAt === null ? Infinity : Math.abs(car.s - stoppedAt) * scale - separation(car.shape, POLICE)
       const around = 1 - smooth(1, 28, gapToPatrol)
-      const bypass = PATROL_OFFSET - clearance(car.shape, POLICE) - 0.24
+      const bypass = Math.min(1.15, PATROL_OFFSET - clearance(car.shape, POLICE) - 0.24)
       const lane = car.lane + (bypass - car.lane) * around
       const gap = (car.s - s) * scale - separation(car.shape)
       const closing = car.speed + speed
       const ttc = gap / Math.max(1, closing)
-      const leader = this.cars[i - 1]
+      const leader = leaderOf(this.cars, i, -1)
       const risk =
         gap > 0 &&
         gap < 140 &&
@@ -157,10 +168,15 @@ export class Oncoming {
         (!leader || leader.s < s)
       this.react(car, dt, risk, ttc)
       const dodge = risk ? (0.26 + 0.35 * (1 - smooth(0.5, 1.95, ttc))) * (1 - around) : 0
-      car.lateral = around ? lane : damp(car.lateral, lane + dodge, 3.3, dt)
+      const cap = giveWay(car, this.cars, opposite, true, dt, lane + dodge, around)
+      if (around > 0) {
+        // Match the fixed bypass even when the incident spawns beside a car.
+        car.lateral = Math.min(car.lateral, lane)
+        car.laneSpeed = 0
+      }
       car.freeSpeed ??= car.speed
       let target = Math.min(
-        car.freeSpeed * (1 - 0.16 * rain) * (1 - 0.23 * around),
+        cap * car.freeSpeed * (1 - 0.16 * rain) * (1 - 0.23 * around),
         rampSpeed(car.s, -1, 3.4, spec.length),
       )
       let room = Infinity
@@ -179,5 +195,6 @@ export class Oncoming {
       car.speed = Math.min(car.speed, Math.max(0, (room - 0.35) / dt))
       car.s -= (car.speed * dt) / scale
     }
+    if (this.cars.length > 1 && this.cars[0].s > this.cars[1].s) this.cars.reverse()
   }
 }

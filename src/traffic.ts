@@ -162,6 +162,10 @@ export class Traffic {
     const body = car.userData.body as T.Mesh<T.BufferGeometry, T.ShaderMaterial>
     const mat = body.material.uniforms
     placeVehicle(car, rig, car.userData.tow, v.s, v.lateral, outgoing, origin, route)
+    if (v.laneSpeed && v.crashAge === undefined) {
+      // Turn into the shoulder, then straighten as the lateral motion settles.
+      car.rotateY((outgoing ? -1 : 1) * Math.atan2(v.laneSpeed, Math.max(spec.length * 1.6, v.speed)))
+    }
     body.geometry = rig.geometry
     mat.tBody.value = rig.map
     mat.uPlate.value = Math.floor(v.tint * 8) % 8

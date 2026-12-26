@@ -249,6 +249,15 @@ try {
     s.traffic.cars = []
     await check(0.42)
     quiet = Math.max(quiet, await check())
+    // Far enough away for rolling noise to be negligible, but the sirens carry.
+    const calls = []
+    for (const shape of [1, 2]) {
+      s.traffic.cars = [{ shape, s: 57, speed: 23, lateral: 1.9, tint: 0.37, paint: 0 }]
+      calls.push(await check(0.32))
+      s.traffic.cars = []
+      await check(0.52)
+      quiet = Math.max(quiet, await check())
+    }
     s.suspension.hits.push({ time: 2, kind: 'stud', force: 0.87, axle: 1, side: 1 })
     const stud = await check()
     await check(0.34)
@@ -260,11 +269,12 @@ try {
     s.shake = 0.74
     s.impact = 1
     const crash = await check()
-    return { quiet, hiss, horn, stud, bump, crash }
+    return { quiet, hiss, horn, calls, stud, bump, crash }
   })
   console.log('Web Audio peaks', audio)
   assert.ok(
-    audio.quiet < 0.001 && Math.min(audio.hiss, audio.horn, audio.stud, audio.bump, audio.crash) > 0.008,
+    audio.quiet < 0.001 &&
+      Math.min(audio.hiss, audio.horn, audio.stud, audio.bump, audio.crash, ...audio.calls) > 0.008,
   )
   assert.deepEqual(errors, [])
 } finally {

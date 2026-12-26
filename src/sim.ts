@@ -430,8 +430,18 @@ export class Simulation {
       this.lateral,
       this.speed,
       this.events.wet,
+      this.outbound.cars,
     )
-    this.outbound.step(dt, this.s, this.lateral, this.speed, this.events.rain, this.route, this.events.wet)
+    this.outbound.step(
+      dt,
+      this.s,
+      this.lateral,
+      this.speed,
+      this.events.rain,
+      this.route,
+      this.events.wet,
+      this.traffic.cars,
+    )
     this.starter = Math.max(0, this.starter - dt)
     this.changing = Math.max(0, this.changing - dt)
     this.impact = Math.max(0, this.impact - dt * 3.3)

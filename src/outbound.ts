@@ -1,6 +1,7 @@
 import type { Arrival } from './oncoming'
 import { coastWreck, travelSpeed } from './impact'
-import { CAR_LENGTH, clearance, fleet, TrafficMix, separation } from './fleet'
+import { giveWay, leaderOf } from './priority'
+import { CAR_LENGTH, clearance, fleet, TrafficMix, separation, isResponder } from './fleet'
 import { rampSpeed } from './pavement'
 import { clamp, damp, LANE, road, type Route } from './route'
 
@@ -80,7 +81,7 @@ export class Outbound {
     const pace = 19.8 + 6.8 * this.rng()
     const cornerGrip = 2.85 + 0.8 * this.rng()
     const shape = this.mix.pick(this.rng())
-    const freeSpeed = pace * (fleet[shape].heavy ? 0.84 : 1)
+    const freeSpeed = isResponder(shape) ? pace * 1.26 : pace * (fleet[shape].heavy ? 0.84 : 1)
     const car: Driver = {
       s,
       lane,
@@ -103,7 +104,16 @@ export class Outbound {
     this.cars.push(car)
     this.untilNext = [0, 435, 175, 78][this.frequency] + [0, 360, 173, 76][this.frequency] * this.rng()
   }
-  step(dt: number, s: number, lateral: number, speed: number, rain: number, route: Route, wet = rain) {
+  step(
+    dt: number,
+    s: number,
+    lateral: number,
+    speed: number,
+    rain: number,
+    route: Route,
+    wet = rain,
+    opposite?: Arrival[],
+  ) {
     if (!this.frequency) return
     const cars = this.cars
     const pace = 17 * (1 - 0.14 * rain)
@@ -129,6 +139,7 @@ export class Outbound {
         car.brake = damp(car.brake, +car.braking, 16, dt)
         continue
       }
+      const cap = giveWay(car, cars, opposite, false, dt)
       const r = road(car.s, route)
       const scale = r.len * (1 - car.lateral * r.curve)
       const playerGap = (s - car.s) * scale
@@ -143,7 +154,7 @@ export class Outbound {
         car.nextPlan = 0.1
       }
       // Cars behind also yield if the player cuts back in and brakes.
-      const leader = cars[i + 1]
+      const leader = leaderOf(cars, i, 1)
       // Express all gaps as equivalent passenger-car gaps for followSpeed.
       let gap = leader
         ? (leader.s - car.s) * scale - separation(car.shape, leader.shape) + CAR_LENGTH
@@ -154,7 +165,7 @@ export class Outbound {
         gap = room
         ahead = Math.max(0, speed)
       }
-      const target = Math.min(car.target, followSpeed(gap, ahead, 3.55))
+      const target = Math.min(car.target, cap * car.freeSpeed, followSpeed(gap, ahead, 3.55))
       const decel = gap < CAR_LENGTH + 4 + car.speed ? 8.9 : 4.05
       const a = clamp((target - car.speed) * 3.4, -decel, 2.35)
       car.speed = Math.max(0, car.speed + dt * a)
@@ -170,5 +181,6 @@ export class Outbound {
       if (car.brake < 0.001) car.brake = 0
       car.s += (dt * car.speed) / scale
     }
+    if (cars.length > 1) cars.sort((a, b) => a.s - b.s)
   }
 }

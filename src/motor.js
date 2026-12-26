@@ -18,7 +18,26 @@ class Motor extends AudioWorkletProcessor {
       wipe: 0,
       traffic: [],
     }
-    this.port.onmessage = e => (this.p = e.data)
+    this.port.onmessage = e => {
+      this.p = e.data
+      // Reassign only on control messages, never allocate in the sample loop.
+      for (const v of this.voices) v.car = undefined
+      for (const car of this.p.traffic) {
+        const v = this.voices.find(v => v.id === car.id)
+        if (v) v.car = car
+      }
+      for (const car of this.p.traffic) {
+        if (this.voices.some(v => v.car === car)) continue
+        const v = this.voices.find(v => !v.car && v.siren < 0.0001) ?? this.voices.find(v => !v.car)
+        if (!v) break
+        v.id = car.id
+        v.car = car
+        v.cycle = (car.id * 0.347) % 1
+        v.ambulance = car.ambulance
+        v.pan = car.pan
+        v.doppler = car.doppler
+      }
+    }
     this.phase = this.whine = this.squeal = this.exhaust = this.firing = this.reply = 0
     this.wail = this.sweep = this.siren = 0
     this.gas = this.rpm = this.velocity = this.horn = this.skid = this.idle = 0
@@ -31,6 +50,12 @@ class Motor extends AudioWorkletProcessor {
     this.voices = Array.from({ length: 6 }, () => ({
       phase: 0,
       hornPhase: 0,
+      alarmPhase: 0,
+      cycle: 0,
+      siren: 0,
+      clarity: 0,
+      doppler: 1,
+      id: 0,
       air: 0,
       power: 0,
       horn: 0,
@@ -42,11 +67,11 @@ class Motor extends AudioWorkletProcessor {
     }))
   }
   passing(l, r, step) {
-    const cars = this.p.traffic
     for (let j = 0; j < this.voices.length; j++) {
-      const car = cars?.[j],
-        v = this.voices[j]
-      if (!car && v.air + v.power + v.horn < 0.0001) continue
+      const v = this.voices[j],
+        car = v.car
+      const siren = car?.siren ?? 0
+      if (!car && v.air + v.power + v.horn + v.siren < 0.0001) continue
       const low = car?.diesel
       const tone = car?.tone ?? v.tone,
         hz = car?.hz ?? v.hz
@@ -54,7 +79,7 @@ class Motor extends AudioWorkletProcessor {
         power = car?.power ?? 0,
         horn = car?.horn ?? 0,
         pan = car?.pan ?? v.pan
-      if (air + power + horn + v.air + v.power + v.horn < 0.00015) continue
+      if (air + power + horn + siren + v.air + v.power + v.horn + v.siren < 0.00015) continue
       // Track each engine independently of our tachometer. Smooth position,
       // throttle and the horn contact between messages from the render loop.
       for (let i = 0; i < l.length; i++) {
@@ -85,6 +110,33 @@ class Motor extends AudioWorkletProcessor {
               0.089 * Math.sin(h * 2.508) +
               0.059 * Math.sin(h * 3) +
               v.band * 0.061)
+        }
+        if (siren || v.siren > 0.00005) {
+          v.siren += ((0.00087 * 48000) / sampleRate) * (siren - v.siren)
+          v.doppler += 0.0016 * ((car?.doppler ?? v.doppler) - v.doppler)
+          v.clarity += 0.001 * ((car?.clarity ?? 0) - v.clarity)
+          // Shift both the cadence and carrier. The ambulance uses two horns
+          // with a brief changeover. The cruiser alternates wail and yelp.
+          const t = v.cycle
+          const quick = !v.ambulance && t >= 2.8
+          let hz,
+            envelope = 1
+          if (v.ambulance) {
+            const note = t < 0.48 ? t : t - 0.48
+            hz = t < 0.48 ? 750 : 554
+            envelope = 0.7 + 0.3 * Math.min(1, note * 65, (0.48 - note) * 65)
+          } else {
+            const phase = quick ? (t - 2.8) * 3.125 : t / 2.8
+            hz = quick ? 1050 - 387 * Math.cos(phase * 6.2831853) : 1000 - 337 * Math.cos(phase * 6.2831853)
+          }
+          v.cycle += v.doppler / sampleRate
+          const period = v.ambulance ? 0.96 : 4.4
+          if (v.cycle >= period) v.cycle -= period
+          v.alarmPhase += step * hz * v.doppler
+          const h = v.alarmPhase
+          const harmonics =
+            0.33 * Math.sin(h * 2 + 0.27) + 0.24 * Math.sin(h * 3) + 0.08 * Math.sin(h * 5 + 0.41)
+          signal += v.siren * envelope * (0.15 * Math.sin(h) + (0.018 + 0.142 * v.clarity) * harmonics)
         }
         const sound = rumble + signal + v.air * (v.low * 0.91 + v.band * 0.315)
         l[i] += sound * (0.94 - 0.46 * v.pan)

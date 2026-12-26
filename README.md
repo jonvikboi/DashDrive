@@ -140,6 +140,8 @@ Try the first left bend in Pine Forest at about 60 km/h. Steer with **A**, hold 
 
 **Emergency strobes** are on by default for traffic. Police cars flash their roof bars and grille lights. Ambulances alternate front, side and rear banks, with white scene lights and amber warnings at the back. The flashes light nearby cars and guardrails and reflect in wet asphalt. Turn off **Esc → Settings → Emergency strobes** to disable these flashes on passing vehicles and the roadside patrol car.
 
+Police cruisers switch between a slow wail and a quick yelp. Ambulances use a two-tone siren. The pitch drops as they go by, and the sound moves across the stereo field. Civilian traffic slows down, pulls towards the shoulder and merges back after the responder passes. Give them room. **Emergency strobes** only controls the flashes. **Sound level** controls the audio.
+
 **Your police lights** use flashing red and blue light. They start off. Turning the lights on leaves the siren silent, and switching them off also stops the siren. The lightbar button at the top right reveals the flash pattern and siren controls. With a standard controller, View is the left centre button, also called Back or Select.
 
 **Mobile steering** defaults to **Tilt** on phones and tablets. Hold the device comfortably, tap **Enable tilt** if prompted, then tip the left or right edge down to steer. Use the onscreen pedals and handbrake as usual. Tap **Recenter** to set a new straight-ahead position.
