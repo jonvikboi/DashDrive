@@ -1,5 +1,8 @@
 uniform sampler2D tGravel,tSky;
 uniform mat4 projectionMatrix;
+#ifdef ROADSIDE
+  uniform sampler2D tPanel;
+#endif
 #ifdef LOT_LIGHTS
   uniform vec4 uLotLights[LOT_LIGHTS];
   uniform vec3 uLotColors[LOT_LIGHTS];
@@ -39,19 +42,27 @@ vec3 glazing(vec3 dir){
 }
 
 void main(){
+  vec2 du=dFdx(vUv),dv=dFdy(vUv);
+  vec2 footprint=abs(du)+abs(dv);
   float d=distance(vP,cameraPosition);
   #ifndef MARINE
     distanceFade(d,128.,166.);
   #else
     if(uHullFade<1. && coverage()>uHullFade)discard;
   #endif
+  #ifdef ROADSIDE
+    if(uAltitude>380.&&coverage()<smoothstep(380.,565.,uAltitude))discard;
+  #endif
   // Finish codes match Details.quad. The patterned fence is cut out in
   // both the shadow and colour passes so the slats cast individual shadows.
   int kind=int(floor(vC.x));
   vec2 uv=vUv;
-  float coverageWidth=fwidth(uv.x);
+  float coverageWidth=footprint.x;
   float picket=abs(fract(uv.x)-.5);
-  if(kind==10 && coverageWidth<.98 && (picket>.329 || uv.y>1.-.225*picket)) discard;
+  // Close gaps gradually once individual fence slats no longer span a
+  // pixel. Use the same coverage for the shadow and colour passes.
+  float solid=smoothstep(.22,.64,coverageWidth);
+  if(kind==10 && (picket>mix(.329,.501,solid) || uv.y>1.-.225*mix(picket,.16,solid))) discard;
   #ifdef LOT_LIGHTS
     vec4 sprig=vec4(0.);
     if(kind==26 && webThread(uv)<0.)discard;
@@ -74,22 +85,27 @@ void main(){
     float row=uv.y*5.83;
     // The lower lip of each clapboard receives a narrow contact shadow.
     float lip=1.-smoothstep(.0,.24,fract(row));
-    albedo*=1.-.22*seam(row,.047)-.13*lip+.068*fract(row);
+    float siding=1.-.22*seam(row,.047)-.13*lip+.068*fract(row);
+    albedo*=mix(siding,1.,smoothstep(.28,.88,footprint.y*5.83));
     albedo*=.71+.29*smoothstep(.0,.61,uv.y);
     albedo*=.92+.119*noise(uv*vec2(1.2,.4))+.043*noise(uv*vec2(9.5,.33));
   }else if(kind==2 || kind==11){
     bool brick=kind==11;
-    vec2 cell=uv*(brick?vec2(3.91,10.8):vec2(2.82,5.2));
+    vec2 tiling=brick?vec2(3.91,10.8):vec2(2.82,5.2);
+    vec2 cell=uv*tiling, pixel=footprint*tiling;
     float row=floor(cell.y);
     cell.x+=brick?mod(row,2.)*.5:rnd(vec2(row,.367));
     float joint=max(seam(cell.y,.071),seam(cell.x,.027));
-    albedo*=.76+.28*rnd(floor(cell))+.06*grit;
-    albedo*=1.+(brick?.37:-.41)*joint;
-    if(!brick)albedo*=.75+.29*fract(cell.y);
+    float finish=(.76+.28*rnd(floor(cell))+.06*grit)*(1.+(brick?.37:-.41)*joint);
+    if(!brick)finish*=.75+.29*fract(cell.y);
+    albedo*=mix(finish,brick?.995:.77,smoothstep(.3,.95,max(pixel.x,pixel.y)));
   }else if(kind==3 || kind==13){
     vec2 grain=kind==3?uv:uv.yx;
     float board=grain.x*6.5;
-    albedo*=.84+.21*rnd(vec2(floor(board),.13))+.17*noise(grain*vec2(70.,2.))-.54*seam(board,.029);
+    float span=kind==3?footprint.x:footprint.y;
+    float fibre=mix(noise(grain*vec2(70.,2.)),.5,smoothstep(.25,1.,span*70.));
+    float planks=.84+.21*rnd(vec2(floor(board),.13))+.17*fibre-.54*seam(board,.029);
+    albedo*=mix(planks,1.,smoothstep(.25,.82,span*6.5));
   }else if(kind==4){
     // Raised panels inside the horizontal door sections, with a lit
     // lower bevel and a shadow along the top of the recess.
@@ -103,7 +119,7 @@ void main(){
     albedo*=mix(1.,shade,relief*(1.-smoothstep(.1,.29,fwidth(cell.y))));
     albedo*=.67+.33*smoothstep(.0,.31,uv.y);
   }else if(kind==10){
-    albedo*=(1.-.24*smoothstep(.22,.32,picket))*(1.-.28*smoothstep(.35,.98,coverageWidth));
+    albedo*=mix(1.-.24*smoothstep(.22,.32,picket),.69,solid);
   }else if(kind==12){
     albedo*=.73+.66*grit;
     albedo*=1.-.2*seam(uv.y*.534,.008);
@@ -122,6 +138,41 @@ void main(){
       albedo*=.35+sprig.rgb/max(sprig.a,.5)*2.3;
       ao=.54+.46*uv.y;
       n=normalize(n+vec3(0.,.51,0.));
+    }
+  #endif
+  #ifdef ROADSIDE
+    float retro=1.;
+    if(kind==32){
+      // Decode the printed panel before applying retroreflection. The
+      // dark, uncoated lettering must stay legible in high beams.
+      // Filter within one atlas cell, including when the entire lettering
+      // is smaller than one pixel. Leave the nearby print sharp.
+      vec2 cell=(floor(uv*4.)+.5)*.25;
+      vec2 inset=min(.58*footprint,vec2(.115));
+      vec2 st=clamp(uv,cell-.125+inset,cell+.125-inset);
+      float filterScale=mix(.86,1.24,smoothstep(.006,.036,max(footprint.x,footprint.y)));
+      vec3 paint=textureGrad(tPanel,st,du*filterScale,dv*filterScale).rgb;
+      float film=smoothstep(.205,.56,max(paint.r,max(paint.g,paint.b)));
+      albedo=paint*paint*(.085+.915*film);
+    }else if(kind==36){
+      // Both directions of the trail see a chevron toward the inside bend.
+      vec2 p=uv-.5;
+      vec2 aa=clamp(.55*footprint,vec2(.001),vec2(.24));
+      vec2 edge=1.-smoothstep(vec2(.46)-aa,vec2(.46)+aa,abs(p));
+      float offset=abs(p.x+.9*abs(p.y)-.226);
+      float fade=aa.x+.9*aa.y;
+      float yellow=edge.x*edge.y*smoothstep(.187-fade,.187+fade,offset);
+      albedo=mix(vec3(.011,.015,.018),albedo,yellow);
+    }else if(kind==37){
+      // Integrate the slanted paint over the pixel instead of laying
+      // diagonal polygons on top of the work barrier.
+      vec2 p=uv-.5;
+      float stripe=(p.x*2.48-p.y*.156)/.322;
+      float span=max(.002,dot(footprint,vec2(2.48,.156))/.322);
+      vec2 ends=stripe+.242+vec2(-.5,.5)*span;
+      vec2 integral=floor(ends)*.484+min(fract(ends),vec2(.484));
+      retro=clamp((integral.y-integral.x)/span,0.,1.)*(1.-smoothstep(.414,.49,abs(p.x)));
+      albedo=mix(vec3(.912,.891,.729),albedo,retro);
     }
   #endif
   vec3 color=illuminate(albedo,n,l,ao,.18);
@@ -143,7 +194,7 @@ void main(){
     #endif
     vec2 back=uv-vec2(dot(eye,cross(n,vec3(0,1,0))),eye.y)*.41/grazing;
     back.x+=roomSeed*8.5;
-    float blind=.5+.5*cos(back.x*26.);
+    float blind=.5+.5*cos(back.x*26.)*(1.-smoothstep(.065,.205,footprint.x));
     float curtain=smoothstep(.27,.78,sin(back.x*2.6+1.3))*(.56+.44*blind);
     float furniture=smoothstep(.22,.31,back.y-.66*noise(vec2(back.x*2.45,1.1)));
     float lights=exp(-sq((back.y-2.64)*3.9))*pow(.5+.5*cos(back.x*3.4),7.);
@@ -181,6 +232,18 @@ void main(){
   }
   #ifdef LOT_LIGHTS
     if(kind>=20 && kind<=30)color=trimFinish(kind,color,albedo,uv,n,eye,night);
+  #endif
+  #ifdef ROADSIDE
+    if(kind==32 || kind==33 || kind==36 || kind==37) {
+      float returned=smoothstep(.026,.26,beam(l)*lampVisibility(shadow(vP)));
+      if(kind==32)color/=1.+.53*(1.-uDay)*max(color.r,max(color.g,color.b));
+      color+=albedo*retro*returned*(1.-.94*uDay)*(.49+.51*abs(dot(n,eye)))*(kind==32?1.26:2.31);
+    }else if(kind==34){
+      float blink=smoothstep(.68,.91,cos(uTime*7.55));
+      color+=albedo*(.14+blink*(.92+2.85*night));
+    }else if(kind==35){
+      color+=albedo*(.24+8.26*night);
+    }
   #endif
   gl_FragColor=vec4(mist(color,l),mask);
 }

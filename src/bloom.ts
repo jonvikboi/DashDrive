@@ -100,10 +100,14 @@ export class CameraBloom {
       }
     })
   }
-  render(gl: T.WebGLRenderer, day: number, cameraLook: number) {
-    // Bright clouds and pale painted edges scatter a little light through
-    // the lens in daylight. Reuse the two headlamp blur scales for this.
-    this.stages[0].uniforms.threshold.value = 0.564 + (0.383 - 0.31 * cameraLook) * day
+  render(gl: T.WebGLRenderer, day: number, cameraLook: number, mapOptics: number) {
+    // Reuse the two existing blur scales. The overhead view needs a softer
+    // threshold for sunlit surf and roofs, and more sensitivity in moonlight.
+    const highlights = this.stages[0].uniforms
+    const drive = 0.564 + (0.383 - 0.31 * cameraLook) * day
+    highlights.threshold.value = T.MathUtils.lerp(drive, 0.49, mapOptics)
+    highlights.exposure.value = 1 / (1 - 0.91 * mapOptics * (1 - day))
+    this.stages[5].uniforms.bloomWeight.value = 1.95 + 0.55 * mapOptics
     for (let i = 0; i < this.buffers.length; i++) {
       this.mesh.material = this.stages[i]
       gl.setRenderTarget(this.buffers[i])

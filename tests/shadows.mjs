@@ -21,15 +21,22 @@ try {
   await p.goto(server.resolvedUrls.local[0] + '?test')
   await p.waitForFunction(() => !!window.view)
   await p.evaluate(async () => {
-    const { road } = await import('/src/route.ts')
+    const { road, point } = await import('/src/route.ts')
     controls.paused = true
     view.motion = false
-    sim.s = 40
-    sim.frame = road(sim.s)
-    sim.lateral = -1.88
-    sim.lights = 2
-    sim.traffic.cars = []
-    sim.outbound.density = 0
+    window.park = route => {
+      sim.selectRoute(route)
+      if (route === 'island') sim.teleport(point(road(40, route), -1.88))
+      else {
+        sim.s = 40
+        sim.frame = road(sim.s, route)
+        sim.lateral = -1.88
+      }
+      sim.lights = 2
+      sim.traffic.cars = []
+      sim.outbound.cars = []
+      sim.outbound.density = 0
+    }
     sim.time = 19
     const real = view.renderer.render.bind(view.renderer)
     const probe = document.createElement('canvas')
@@ -90,20 +97,26 @@ try {
       return { hour, quality, output, updated, cast: delta(first, empty), moved: delta(first, second), photo }
     }
   })
-  for (const quality of [0, 1, 2]) {
-    for (const hour of [0, 6]) {
-      const { photo, ...stats } = await p.evaluate(
-        ([quality, hour]) => shadows(quality, hour),
-        [quality, hour],
-      )
-      console.log(stats)
-      await writeFile('work/checks/shadows-' + quality + '-' + hour + '.jpg', Buffer.from(photo, 'base64'))
-      assert.deepEqual(stats.output, [1, 1, 1, 1, 1])
-      assert.ok(stats.updated, 'Sub-degree steering or sun motion must update the projection')
-      assert.ok(
-        stats.cast > 100 && stats.moved > 15,
-        'A passing car must cast a moving shadow even when the player is parked',
-      )
+  for (const route of ['island', 'trip']) {
+    await p.evaluate(route => park(route), route)
+    for (const quality of [0, 1, 2]) {
+      for (const hour of [0, 6]) {
+        const { photo, ...stats } = await p.evaluate(
+          ([quality, hour]) => shadows(quality, hour),
+          [quality, hour],
+        )
+        console.log({ route, ...stats })
+        await writeFile(
+          'work/checks/shadows-' + route + '-' + quality + '-' + hour + '.jpg',
+          Buffer.from(photo, 'base64'),
+        )
+        assert.deepEqual(stats.output, [1, 1, 1, 1, 1])
+        assert.ok(stats.updated, 'Sub-degree steering or sun motion must update the projection')
+        assert.ok(
+          stats.cast > 100 && stats.moved > 15,
+          'A passing car must cast a moving shadow even when the player is parked',
+        )
+      }
     }
   }
   assert.deepEqual(errors, [])

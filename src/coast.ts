@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { BAY_APRON, BAY_END, bayOffset, type Route } from './route'
+import { island, COLS, ROWS } from './island'
 import { bathymetry } from './shore'
 import type { Scenery } from './scenery'
 import type { Uniforms, Maps } from './assets'
@@ -23,20 +24,15 @@ function grid(quality: number) {
     }
     return a
   }
+  const half = axis(16000)
   const cross = [
-    ...axis(3100)
+    ...half
       .slice(1)
       .reverse()
       .map(x => -x),
-    ...axis(148),
+    ...half,
   ]
-  const along = [
-    ...axis(3100)
-      .slice(1)
-      .reverse()
-      .map(x => -x),
-    ...axis(1024),
-  ]
+  const along = cross
   const stride = cross.length
   for (let i = 0; i < along.length; i++) {
     for (let j = 0; j < stride; j++) {
@@ -54,8 +50,10 @@ export class Pacific {
   private marine: Marine
   private field = new Uint8Array(512 * 1024)
   private depth = new T.DataTexture(this.field, 512, 1024, T.RedFormat, T.UnsignedByteType)
+  private coastMap?: T.DataTexture
+
   private waves = spectrum.map(() => new T.Vector4())
-  private sea: T.Mesh
+  private sea: T.Mesh<T.BufferGeometry, T.ShaderMaterial>
   private grids: T.BufferGeometry[] = []
   private anchor = new T.Vector2()
   private bay = new T.Vector3(0, BAY_END, BAY_APRON)
@@ -101,10 +99,11 @@ export class Pacific {
       this.depth.needsUpdate = true
     }
   }
-  update(sim: Simulation, origin: number, quality: number, horizon: number) {
+  update(sim: Simulation, origin: number, quality: number, horizon: number, eye: T.Vector3) {
+    const free = sim.route === 'island'
     const trip = sim.route === 'trip'
     const edge = Math.abs(bayOffset(sim.s)) - BAY_END - BAY_APRON
-    this.sea.visible = sim.route === 'coast' || (trip && edge < horizon + 16)
+    this.sea.visible = free || sim.route === 'coast' || (trip && edge < horizon + 16)
     this.marine.update(sim, origin, this.sea.visible ? horizon : 0)
     if (!this.sea.visible) {
       if (trip && edge < horizon + 446) {
@@ -116,10 +115,26 @@ export class Pacific {
     // The level belongs to each point in the bay, independent of where
     // the car is. Far inland the mesh is buried beneath dry terrain.
     this.bay.set(trip ? bayOffset(origin) : 0, trip ? BAY_END : 8192, BAY_APRON)
-    this.queue.prepare('sea', origin + 256, sim.route)
-    this.queue.prepare('sea', origin - 256, sim.route)
+    if (!free) {
+      this.queue.prepare('sea', origin + 256, sim.route)
+      this.queue.prepare('sea', origin - 256, sim.route)
+    }
     this.sea.geometry = this.grids[quality] ??= grid(quality)
-    if (this.origin !== origin || this.route !== sim.route) {
+    const uniforms = this.sea.material.uniforms
+    if (free) {
+      if (!this.coastMap) {
+        const data = Uint8Array.from(island().shore, d => Math.max(0, Math.min(255, -d * 6)))
+        const map = (this.coastMap = new T.DataTexture(data, COLS, ROWS, T.RedFormat))
+        map.minFilter = map.magFilter = T.LinearFilter
+        map.needsUpdate = true
+      }
+      uniforms.tShore.value = this.coastMap
+      this.anchor.set(eye.x, eye.z)
+    } else {
+      uniforms.tShore.value = this.depth
+      this.anchor.set(sim.frame.x, origin - sim.s)
+    }
+    if (!free && (this.origin !== origin || this.route !== sim.route)) {
       this.origin = origin
       this.route = sim.route
       const field = this.queue.take('sea', origin, sim.route)
@@ -127,7 +142,6 @@ export class Pacific {
       else bathymetry(this.field, origin, sim.route)
       this.depth.needsUpdate = true
     }
-    this.anchor.set(sim.frame.x, origin - sim.s)
     for (let i = 0; i < spectrum.length; i++) {
       const w = spectrum[i]
       // Subtract the floating origin in double precision, keeping GPU

@@ -1,5 +1,6 @@
 uniform sampler2D tTar, tNormal, tSurface, tGravel;
 uniform int uTailCount;
+uniform float uIsland;
 uniform vec4 uTails[2],uTailDir[2];
 uniform vec4 uForwardLights[2],uForwardDir[2];
 uniform int uWarningCount;
@@ -10,6 +11,7 @@ float strip(float x,float range){
 }
 void main(){
   if(uDepth>.5){gl_FragColor=vec4(1.);return;}
+  float canyon=mix(uCanyon,vC.z,uIsland);
   vec3 l=lampSpace(vP);
   vec2 uv=vUv;
   float x=abs(uv.x);
@@ -35,9 +37,21 @@ void main(){
   float white=strip(x-3.73,.075)*scratch;
   vec3 paint=mix(vec3(.932,.627,.129),vec3(.967),step(1.,x));
   paint*=1.-.38*(1.-uDay)*step(x,.5);
-  asphalt*=mix(vec3(1.),vec3(1.104,.908,.854),uCanyon);
-  yellow+=uCanyon*(strip(x-.128,.07)*min(1.,scratch+.17)-yellow);
+  asphalt*=mix(vec3(1.),vec3(1.104,.908,.854),canyon);
+  yellow+=canyon*(strip(x-.128,.07)*min(1.,scratch+.17)-yellow);
+  yellow*=vC.y;
+  white*=vC.y;
   vec3 surface=mix(asphalt,paint,yellow+white);
+  if(vC.x>.5){
+    // Twin wheel ruts and loose material on the shoulders of a dirt trail.
+    float rut=1.-smoothstep(.06,.52,abs(x-.85+.14*(patches-.46)));
+    float gritShade=dot(grit,vec3(.32,.54,.14));
+    float bed=.38+.7*gritShade+.33*grain+.18*patches;
+    surface=mix(vec3(.61,.438,.268),vec3(.76,.427,.207),canyon)*bed;
+    surface*=1.-.19*rut-.16*smoothstep(2.,3.,x)+.13*grime;
+    grooves=rut;
+    gravel=.65-.43*rut;
+  }
   vec3 tex=texture2D(tNormal,m/4.55).xyz*2.-1.;
   vec3 n=normalize(vN+vec3(tex.x,0.,tex.y)*.22);
   vec3 eye=normalize(cameraPosition-vP);
@@ -58,6 +72,7 @@ void main(){
   vec3 turn=blinkLight(l)*transmission;
   vec3 lit=lights(cone,transmission);
   vec3 color=surface*(ambient()+direct+(lit+turn)*face);
+  if(uStreetCount>0)color+=surface*streetLight(n,wet*(.29+.71*pool)*sat(.29+grain*1.8));
   vec3 sky=mix(vec3(.076,.116,.18),vec3(.608,.702,.807),uDay);
   sky=mix(sky,vec3(.619,.66,.702),uOvercast);
   sky=mix(sky,vec3(.838,.49,.303),.63*uDusk+.48*uSunrise);

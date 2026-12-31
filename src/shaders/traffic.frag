@@ -20,6 +20,7 @@ void main(){
     +lamp*(.26+.40*facing)*vec3(1.,.974,.963)+blinkLight(l)*.61+patrol(l)*.77;
   vec3 flashes=responseLight(vP);
   diffuse+=flashes*.39;
+  if(uStreetCount>0)diffuse+=streetLight(n,0.);
   vec3 color;
   vec3 texel=texture2D(tBody,vUv).rgb;
   texel*=.50+.50*texel;

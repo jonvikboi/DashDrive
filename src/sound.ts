@@ -195,13 +195,18 @@ export class Sound {
       signalLost: s.signalLost,
       rpm: s.rpm,
       load: s.engineLoad,
+      nitro: s.nitro,
       v: Math.abs(s.speed),
       rain: s.events.rain,
       surf: s.frame.region.coast ** 2 * (1 - 0.64 * clamp(Math.abs(s.speed) / 40)),
-      bumps: s.roughness,
+      contact: s.chassis.traction,
+      bumps: s.roughness * s.chassis.traction,
       starter: s.starter > 0 ? 1 : 0,
       impact: s.shake,
-      skid: clamp(s.skid + Math.max(0, Math.abs(s.sideG) - 0.75)) * clamp(Math.abs(s.speed) / 10),
+      skid:
+        s.chassis.traction *
+        clamp(s.skid + Math.max(0, Math.abs(s.sideG) - 0.75)) *
+        clamp(Math.abs(s.speed) / 10),
       horn: +s.horn,
       reply: s.reply,
       siren: +s.police.siren,

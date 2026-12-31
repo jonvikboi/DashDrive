@@ -34,6 +34,12 @@ export const Finish = {
   ribbon: 29,
   frost: 30,
   needles: 31,
+  sign: 32,
+  reflector: 33,
+  beacon: 34,
+  streetLight: 35,
+  chevron: 36,
+  barricade: 37,
 } as const
 
 const channel = Array.from({ length: 256 }, (_, i) => Math.pow(i / 255, 2.2))

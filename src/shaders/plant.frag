@@ -1,13 +1,20 @@
 uniform sampler2D tColor, tWood;
 uniform vec3 uTint;
-varying float vFade;
+varying float vFade,vCanyon;
+uniform float uIsland;
 void main(){
+  float canyon=mix(uCanyon,vCanyon,uIsland);
   vec4 tex;
   bool leaf=true;
   #ifdef CANOPY
     leaf=vC.g>.5;
     if(leaf) tex=texture2D(tColor,vUv);
     else tex=texture2D(tWood,vUv);
+  #elif defined(BACKDROP)
+    float top=smoothstep(4.,31.,uAltitude);
+    vec4 side=texture2D(tColor,vec2(vUv.x,vUv.y*2./3.));
+    vec4 crown=texture2D(tColor,vec2(vUv.x,(vUv.y+2.)/3.));
+    tex=mix(side,crown,top);
   #else
     tex=texture2D(tColor,vUv);
   #endif
@@ -44,10 +51,10 @@ void main(){
   #endif
   #ifdef STONE
     #ifdef BLUFF
-      surface*=mix(vec3(.871,.962,.922),vec3(1.26,.766,.466),uCanyon);
+      surface*=mix(vec3(.871,.962,.922),vec3(1.26,.766,.466),canyon);
       surface*=.96+.19*worldNoise(vP.xz,16.);
     #else
-      surface*=mix(vec3(1.),vec3(1.43,.734,.422),uCanyon);
+      surface*=mix(vec3(1.),vec3(1.43,.734,.422),canyon);
     #endif
     surface*=1.-uCoast*(.04+.52*(1.-smoothstep(.27,1.58,vP.y)));
   #else
@@ -63,13 +70,15 @@ void main(){
         vec3 dry=mix(vec3(.79,.842,.494),vec3(1.47,1.09,.61),smoothstep(.71,1.28,vShade));
         brightness=brightness*1.45+.078;
       #endif
-      surface=mix(surface,brightness*dry,uCanyon);
+      surface=mix(surface,brightness*dry,canyon);
     #endif
   #endif
   float ao=vC.r*vShade;
   #ifdef BACKDROP
     float lamp=beam(l);
-    vec3 color=surface*ao*(ambient()*.85+uDay*sunlight()*.29+lamp*.65);
+    // Preserve the coverage-weighted colour of small mipmapped leaves.
+    surface*=mix(1.,1./max(.54,tex.a),top);
+    vec3 color=surface*ao*(ambient()*.85+uDay*sunlight()*(.29+.48*top)+lamp*.65);
   #else
     vec3 color=illuminate(surface*ao,n,l,.76+.24*vC.b,leaf?.68:.29);
   #endif
@@ -80,7 +89,7 @@ void main(){
   color=mist(color,l);
   #ifdef BACKDROP
     // Let the far canopy disappear into haze before thinning its coverage.
-    color=mix(color,airColor(),.91*smoothstep(109.,198.,treeline));
+    color=mix(color,airColor(),.91*smoothstep(109.,198.,treeline*airPath()));
   #endif
   gl_FragColor=vec4(color,1.);
 }

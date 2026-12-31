@@ -2,6 +2,7 @@ import { el, Interface } from './interface'
 import { idle, type Simulation } from './sim'
 import type { DriveView } from './render'
 import type { Sound } from './sound'
+import { WorldMap } from './map'
 import { roadNames } from './route'
 
 const held = [
@@ -13,6 +14,8 @@ const held = [
   'ArrowDown',
   'ArrowLeft',
   'ArrowRight',
+  'ShiftLeft',
+  'ShiftRight',
   'Space',
   'KeyH',
   'KeyB',
@@ -28,6 +31,7 @@ const toggles = [
   'KeyQ',
   'KeyE',
   'KeyM',
+  'KeyO',
   'KeyC',
   'KeyZ',
   'KeyI',
@@ -60,6 +64,7 @@ const bindings = [
 export class Controls {
   pressed = new Set<string>()
   ui: Interface
+  map: WorldMap
   paused = false
   gamepad = false
   private padButtons: boolean[] = []
@@ -72,6 +77,16 @@ export class Controls {
     private sound: Sound,
   ) {
     this.ui = new Interface(s, view, sound)
+    this.map = new WorldMap(
+      s,
+      view,
+      value => {
+        this.releaseAll()
+        this.paused = value
+        if (value) this.sound.pause()
+      },
+      message => this.ui.notify(message),
+    )
     const canvas = el('drive')
     canvas.addEventListener('pointerdown', e => {
       if (this.paused || !view.bobblehead || e.button !== 0) return
@@ -79,6 +94,7 @@ export class Controls {
       view.tapFigure(s, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height)
     })
     window.addEventListener('keydown', e => {
+      if (this.map.key(e)) return
       if (e.altKey || e.ctrlKey || e.metaKey || (!held.includes(e.code) && !toggles.includes(e.code))) return
       if (!el('loading').matches('.open, .done') && !held.includes(e.code)) return
       if (this.paused && !['Escape', 'KeyP', 'Slash'].includes(e.code)) return
@@ -88,9 +104,10 @@ export class Controls {
       if (held.includes(e.code)) {
         this.pressed.add(e.code)
         if (e.code === 'Space') this.brakeTapAt = s.time
-        if (!s.ignition && (e.code === 'KeyW' || e.code === 'ArrowUp'))
+        if (!s.ignition && (e.code === 'KeyW' || e.code === 'ArrowUp' || e.code.startsWith('Shift')))
           this.ui.notify('Press I to start the engine')
-      } else this.action(e.code)
+      } else if (e.code === 'KeyM' && s.route === 'island') this.map.open()
+      else this.action(e.code)
     })
     window.addEventListener('keyup', e => this.pressed.delete(e.code))
     window.addEventListener('pointermove', e => {
@@ -139,6 +156,7 @@ export class Controls {
   }
   private releaseAll() {
     this.pressed.clear()
+    this.s.nitro = 0
     this.brakeTapAt = -1
     this.pointer.clear()
     for (const b of document.querySelectorAll('.pressed')) b.classList.remove('pressed')
@@ -149,7 +167,7 @@ export class Controls {
     if (document.hidden) this.sound.pause()
   }
   pause(value: boolean) {
-    if (value === this.paused) return
+    if (this.map.active || value === this.paused) return
     this.releaseAll()
     this.paused = value
     if (value) this.sound.pause()
@@ -229,7 +247,9 @@ export class Controls {
               ? 'coast'
               : s.route === 'coast'
                 ? 'forest'
-                : 'trip'
+                : s.route === 'forest'
+                  ? 'island'
+                  : 'trip'
         s.selectRoute(next)
         ui.notify(roadNames[s.route])
         break
@@ -238,6 +258,7 @@ export class Controls {
         s.wipers = (s.wipers + 1) % 3
         ui.notify(['Wipers auto', 'Wipers on', 'Wipers off'][s.wipers])
         break
+      case 'KeyO':
       case 'KeyM':
         if (!this.sound.available) {
           ui.notify('Audio unavailable')
@@ -268,6 +289,7 @@ export class Controls {
     const pad = navigator.getGamepads?.().find(Boolean)
     this.gamepad = !!pad
     const i = idle()
+    if (this.map.active) return i
     if (pad) {
       const view = !!pad.buttons[8]?.pressed
       if (view && !this.padButtons[8]) this.viewChord = false
@@ -288,6 +310,8 @@ export class Controls {
       i.gas = Math.max(0, ((pad.buttons[7]?.value || 0) - 0.035) / 0.965)
       i.brake = Math.max(0, ((pad.buttons[6]?.value || 0) - 0.035) / 0.965)
       i.handbrake = !!pad.buttons[0]?.pressed
+      i.nitro = view && i.gas > 0.5
+      if (i.nitro) this.viewChord = true
       i.horn = !!pad.buttons[10]?.pressed
       i.flash = !!pad.buttons[11]?.pressed
     } else {
@@ -303,6 +327,7 @@ export class Controls {
     if (has('KeyS') || has('ArrowDown')) i.brake = 1
     if (has('KeyA') || has('ArrowLeft')) i.steer = -1
     if (has('KeyD') || has('ArrowRight')) i.steer = 1
+    i.nitro ||= has('ShiftLeft') || has('ShiftRight')
     i.horn ||= has('KeyH')
     // Key and pointer down/up can both arrive between two rendered frames.
     // Keep a short pull until at least one physics tick has consumed it.

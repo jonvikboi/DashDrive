@@ -51,19 +51,19 @@ export class Bobble {
   step(dt: number, s: Simulation) {
     const t = s.time
     const travel = s.distance
-    const road = Math.min(1, Math.abs(s.speed) / 14) * (0.019 + s.roughness * 0.081)
+    const road = s.chassis.traction * Math.min(1, Math.abs(s.speed) / 14) * (0.019 + s.roughness * 0.081)
     const rattle = road * (Math.sin(travel * 0.59) + 0.47 * Math.sin(travel * 1.63))
     const vibration = s.ignition ? 0.009 * Math.sin(42 * t) + 0.002 * Math.sin(9 * t) : 0
     const roll =
       0.255 * s.sideG +
       0.19 * s.slip +
-      0.45 * s.frame.bank +
+      0.45 * s.roll +
       s.suspension.roll * 3 +
       rattle +
       s.shake * Math.sin(25 * t)
     const pitch =
       0.025 * s.accel +
-      0.4 * s.frame.grade +
+      0.4 * s.pitch +
       s.suspension.pitch * 3 +
       s.suspension.velocity * 0.17 +
       vibration +

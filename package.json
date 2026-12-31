@@ -18,6 +18,8 @@
     "test:controls": "node tests/controls.mjs",
     "test:tilt": "node tests/tilt.mjs",
     "test:camera": "node tests/camera.mjs",
+    "test:flicker": "node tests/flicker.mjs",
+    "test:map": "node tests/map.mjs",
     "test:shadows": "node tests/shadows.mjs",
     "test:optics": "node tests/optics.mjs",
     "test:traffic": "node tests/traffic.mjs",

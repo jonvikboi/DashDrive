@@ -19,7 +19,7 @@ export async function start(intro: Ignition) {
     sim.events.preview(0, weather === 'rain' ? 'Rain shower' : 'Thunderstorm')
   }
   const route = ROUTES.find(name => name === params.get('road'))
-  if (route) sim.selectRoute(route)
+  sim.selectRoute(route ?? 'island')
   const preset = PERIOD.findIndex(name => name.toLowerCase() === params.get('sky')?.toLowerCase())
   if (preset !== -1) sim.setPeriod(preset)
   const sound = new Sound()
@@ -47,6 +47,7 @@ export async function start(intro: Ignition) {
   function animate(now: number) {
     const dt = last === 0 ? 0 : Math.min(0.16, Math.max(0, (now - last) / 1000))
     last = now
+    controls.map.tick(now)
     const input = controls.read()
     if (!controls.paused && !document.hidden) {
       lag += dt
@@ -58,7 +59,7 @@ export async function start(intro: Ignition) {
     }
     controls.ui.update(controls.gamepad)
     sound.update(sim, controls.paused)
-    if (!controls.paused || now - painted > 240) {
+    if (controls.map.active ? controls.map.needsDraw : !controls.paused || now - painted > 240) {
       view.draw(sim)
       painted = now
     }

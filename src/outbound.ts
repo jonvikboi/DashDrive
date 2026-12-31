@@ -66,14 +66,14 @@ export class Outbound {
     this.untilNext = 0
     if (!value) this.cars.length = 0
   }
-  reset(route: Route, speed: number, rain: number) {
+  reset(route: Route, speed: number, rain: number, station = 0) {
     this.cars.length = 0
     this.untilNext = 0
     if (!this.frequency) return
     // A road change is the only time a new vehicle can start inside view.
     // Leave extra room when switching roads with the accelerator down.
     const distance = Math.min(ENTRY, 24 + 12 * this.rng() + Math.max(0, speed - 12) * 3.5)
-    this.spawn(distance, rain, route)
+    this.spawn(station + distance, rain, route)
     this.untilNext = Math.max(0, this.untilNext - (ENTRY - distance))
   }
   private spawn(s: number, rain: number, route: Route) {

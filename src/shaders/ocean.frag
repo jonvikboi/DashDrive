@@ -1,3 +1,4 @@
+uniform float uIsland;
 uniform sampler2D tShore,tFoam,tRipples,tSky;
 uniform vec3 uSun;
 uniform mat4 projectionMatrix;
@@ -10,11 +11,13 @@ float sq(float x){return x*x;}
 void main(){
   vec3 eye=cameraPosition-vSea;
   float distanceToEye=length(eye);
-  eye/=distanceToEye;
+  // Reflect the same ray the camera sees as perspective flattens.
+  float parallel=clamp(1.+projectionMatrix[2][3],0.,1.);
+  eye=normalize(mix(eye/distanceToEye,vec3(0.,1.,0.),parallel));
   vec2 xz=vSea.xz;
-  vec2 uv=(vec2(xz.x,-xz.y)+vec2(320.,256.))/vec2(512.,1024.);
+  vec2 uv=uIsland>.5 ? xz/vec2(2307.,1731.)+.5 : (vec2(xz.x,-xz.y)+vec2(320.,256.))/vec2(512.,1024.);
   float depth=texture2D(tShore,uv).r;
-  depth=mix(depth,1.,smoothstep(365.,505.,distanceToEye));
+  depth=mix(depth,1.,smoothstep(365.,505.,distanceToEye*airPath()));
   float t=uTime;
   // All texture periods divide the 256 m floating-origin interval.
   vec2 a=xz/vec2(8.,16.)+t*vec2(-.086,.029);
@@ -23,6 +26,8 @@ void main(){
   vec2 ripple=sin((xz.x*vec2(3.7,4.93)+xz.y*vec2(48.,-17.)*.024543693)-vec2(6.11,7.02)*t);
   vec2 chop=texture2D(tRipples,xz.yx/vec2(32.,12.)+vec2(.033,-.11)*t).xy-.5;
   vec2 detail=(wind*.62+.034*ripple+chop*.62)*(1.-smoothstep(78.,338.,distanceToEye))*(1.+.72*uRain);
+  vec2 swell=texture2D(tRipples,xz/vec2(117.,43.)+t*vec2(.009,.022)).xy-.5;
+  detail+=parallel*(swell*.31+chop*.14);
   vec3 n=normalize(vNormal+vec3(detail.x,0.,detail.y));
   vec3 R=reflect(-eye,n);
   float cosine=clamp(dot(eye,n),0.,1.);
@@ -32,6 +37,7 @@ void main(){
   float cloud=clamp(uOvercast+.82*uRain,0.,1.);
   vec3 blue=mix(vec3(.012,.23,.395),vec3(.011,.643,.642),edge);
   blue+=vec3(.012,.137,.119)*(.51+.49*n.x+vCrest*.39);
+  blue*=1.+parallel*(.24*swell.x+.15*swell.y-.16*(1.-edge));
   float shine=smoothstep(.0,.62,max(0.,R.y));
   vec2 env=vec2(.5+atan(R.x,-R.z)*.159155,.5+asin(clamp(R.y,.032,1.))*.31831);
   vec3 clouds=texture2D(tSky,env+vec2(-.34+t*.00021,0.)).rgb;
@@ -54,7 +60,7 @@ void main(){
   float foam=smoothstep(.28,.89,surf+crest-.38*(1.-froth));
   float lace=smoothstep(.44,.87,eddy*.41+fine*.59+.112*wash+.082*wind.x);
   foam=max(foam,lace*(.11+.58*edge+.37*vBreaking));
-  foam*=1.-smoothstep(168.,310.,distanceToEye);
+  foam*=1.-smoothstep(168.,310.,distanceToEye*airPath());
   // Construct wakes in the moving hull's frame on the displaced water.
   // The bow parts a pair of diverging waves, then prop wash fills the
   // trough at the stern. Bend the tail to follow the recent course.

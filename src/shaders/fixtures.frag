@@ -1,8 +1,17 @@
 uniform sampler2D tSign;
+// The warning panels share a 512 px per sign atlas. Clamp the filter
+// footprint to this panel so distant cutouts never sample a neighbour.
+vec4 signSample(vec2 uv,vec2 dx,vec2 dy){
+  vec2 tile=512./vec2(textureSize(tSign,0));
+  vec2 base=floor(uv/tile)*tile;
+  vec2 inset=min(.465*tile,.55*(abs(dx)+abs(dy)));
+  return textureGrad(tSign,clamp(uv,base+inset,base+tile-inset),dx,dy);
+}
 void main(){
+  vec2 dx=dFdx(vUv),dy=dFdy(vUv);
   if(vC.r>4.5 && (abs(vUv.x)>(abs(vUv.y)-.36)*.42||abs(vUv.x)<(abs(vUv.y)-.84)*.42))discard;
   if(uDepth>.5){
-    if(vC.r>.5 && vC.r<1.5 && texture2D(tSign,vUv).a<.3)discard;
+    if(vC.r>.5 && vC.r<1.5 && signSample(vUv,dx,dy).a<.3)discard;
     gl_FragColor=vec4(1.);
     return;
   }
@@ -38,7 +47,7 @@ void main(){
       color+=vec3(.78,.85,.93)*weight*(.58+.19*uBeams)*(.91+.32*n.y+.34*edge-.41*fastener);
     }
   }else if(kind<1.5){
-    vec4 sign=texture2D(tSign,vUv);
+    vec4 sign=signSample(vUv,dx,dy);
     if(sign.a<.3)discard;
     vec3 eye=normalize(cameraPosition-vP);
     float angle=smoothstep(.16,.85,abs(dot(n,eye)));

@@ -2,11 +2,11 @@ varying vec2 vUv;
 uniform sampler2D tImage, tDepth;
 uniform sampler2D tMascot;
 uniform vec3 uMount,uCabin;
-uniform float uDashLift;
+uniform float uDashLift, uMapLift;
 uniform vec2 uPixel;
 uniform vec2 uHalfFov, uInverseClips;
 uniform vec3 uRoadUp,uTravel;
-uniform vec2 uShutter; // exposure control, yaw velocity (rad/s)
+uniform vec4 uShutter; // exposure, yaw, pitch and roll velocities (rad/s)
 uniform float uTime,uAspect,uSpeed,uDay,uRain,uWet,uWipe,uMotor,uQuality;
 uniform float uCameraLook,uOverscan,uScanSkew;
 uniform vec2 uBlink;
@@ -41,28 +41,43 @@ vec3 shutterTap(vec2 p, float depth, vec3 original){
   return mix(frame(p),original,smoothstep(.18,.58,delta/max(depth,.004)));
 }
 vec3 exposeMotion(vec2 uv,vec3 color){
-  float fast=smoothstep(21.,50.,uSpeed);
+  // Project translation and angular velocity into the lens. Let nearby
+  // shoulders streak sooner than the distant road the driver is aiming at.
+  float fast=smoothstep(20.,49.,uSpeed);
   float depth=invZ(uv);
   vec2 ray=(uv-.5)*2.*uHalfFov;
   vec2 velocity=((uv-.5)*(-uTravel.z)-.5*uTravel.xy/uHalfFov)*depth;
-  velocity-=.5*uShutter.y*vec2(1.+ray.x*ray.x,ray.x*ray.y)/uHalfFov;
-  // Fixed exposure in seconds keeps the look independent of frame rate.
-  vec2 span=velocity*(.00355*sqrt(fast*uShutter.x));
-  float distance=length(span*vec2(uAspect,1.));
-  if(distance<.42*uPixel.y)return color;
-  float peripheral=smoothstep(.105,.68,length((uv-.5)*vec2(uAspect,1.)));
-  float strength=fast*(.16+.68*peripheral)*smoothstep(.42,2.1,distance/uPixel.y)*sqrt(uShutter.x);
-  float limit=(uQuality<.5?.005:.011)*(.45+.55*uShutter.x);
+  vec2 rotation=uShutter.yz+ray*dot(ray,uShutter.yz);
+  rotation+=uShutter.w*vec2(-ray.y,ray.x);
+  velocity-=.5*rotation/uHalfFov;
+  vec2 screen=vec2(uAspect,1.);
+  float peripheral=smoothstep(.075,.55,length((uv-.5)*screen));
+  float exposure=sqrt(uShutter.x)*sqrt(fast);
+  // Half-length in seconds, independent of refresh rate. The normal 45%
+  // setting is a ~1/60 s shutter at speed. Cap it for very close surfaces.
+  vec2 span=velocity*(.0125*exposure);
+  float distance=length(span*screen);
+  if(distance<.35*uPixel.y)return color;
+  float strength=smoothstep(.35,1.65,distance/uPixel.y)*mix(.16,1.,peripheral)
+                 *min(1.,1.38*exposure);
+  float limit=(uQuality<.5?.017:uQuality<1.5?.027:.034)*(.28+.72*exposure);
   span*=min(1.,limit/distance);
+  // Symmetric stratified taps have a soft shutter profile without leaving
+  // double images on the guardrail. Keep the sample budget small on mobile.
+  float j=(hash(floor(gl_FragCoord.xy))-.5)*.19;
+  vec2 p=uv+span*j;
   vec3 trail;
   if(uQuality<.5){
-    trail=.5*(frame(uv-.61*span)+frame(uv+.61*span));
+    trail=.29*(shutterTap(p-.22*span,depth,color)+shutterTap(p+.22*span,depth,color))
+         +.21*(shutterTap(p-.69*span,depth,color)+shutterTap(p+.69*span,depth,color));
   }else{
-    float j=(hash(floor(gl_FragCoord.xy))-.5)*.2;
-    vec2 p=uv+span*j;
-    trail=.31*(shutterTap(p-.29*span,depth,color)+shutterTap(p+.29*span,depth,color))
-         +.19*(shutterTap(p-.77*span,depth,color)+shutterTap(p+.77*span,depth,color));
-    if(uQuality>1.5)trail=.74*trail+.13*(shutterTap(p-span,depth,color)+shutterTap(p+span,depth,color));
+    trail=.20*(shutterTap(p-.16*span,depth,color)+shutterTap(p+.16*span,depth,color))
+         +.17*(shutterTap(p-.46*span,depth,color)+shutterTap(p+.46*span,depth,color))
+         +.13*(shutterTap(p-.81*span,depth,color)+shutterTap(p+.81*span,depth,color));
+    if(uQuality>1.5){
+      trail=.68*trail+.09*(shutterTap(p-.31*span,depth,color)+shutterTap(p+.31*span,depth,color))
+                      +.07*(shutterTap(p-.64*span,depth,color)+shutterTap(p+.64*span,depth,color));
+    }
   }
   return mix(color,trail,strength);
 }
@@ -336,26 +351,33 @@ void main(){
   vec2 scr=vec2((lens.x-.5)*uAspect,lens.y);
   vec2 q=.5+camera;
   q.x+=look*uScanSkew*d.y/uAspect;
-  vec2 glass=windshield(scr);
+  if(uMapLift>=.14){
+    // Same scene exposure, without the cabin once the camera has cleared it.
+    gl_FragColor=vec4(texture2D(tImage,q).rgb,0.);
+    return;
+  }
+  float inside=1.-smoothstep(.01,.13,uMapLift);
+  vec2 glass=windshield(scr+vec2(0.,.72*(1.-inside)));
   float bead=0.;
   float filmLevel=0.;
   if(uRain>.001){
     float wet=min(film(glass,-.78),film(glass,-.023));
     filmLevel=wet;
-    vec3 dr=(drops(glass,22.,1.,wet)+drops(glass,57.,.13,wet)*.75)*uRain;
+    vec3 dr=(drops(glass,22.,1.,wet)+drops(glass,57.,.13,wet)*.75)*uRain*inside;
     q+=dr.xy*.157;
     bead=dr.z;
   }
   vec4 color=texture2D(tImage,q);
   vec3 c=color.rgb;
   if(uQuality>.5&&color.a<-.97){
-    c=shoreReflection(q,c,-color.a-1.);
+    c+=inside*(shoreReflection(q,c,-color.a-1.)-c);
   }else if(uQuality>.5 && uWet>.162 && color.a>.001 && color.a<.994 && q.y>.124){
-    c=puddle(q,c,1.-color.a);
+    c+=inside*(puddle(q,c,1.-color.a)-c);
   }
-  if(uSpeed>21.&&uShutter.x>0.)c=exposeMotion(q,c);
+  if(uSpeed>20.&&uShutter.x>0.)c=exposeMotion(q,c);
   float focus=0.;
   c=bonnet(lens,c,focus);
+  vec3 exterior=c;
   // Faint reflections in the laminated windscreen.
   float reflection=smoothstep(.62,.90,abs(scr.x))*(1.-smoothstep(.14,.43,scr.y));
   c+=vec3(.035,.045,.052)*reflection*(.26+uDay*.68);
@@ -369,7 +391,7 @@ void main(){
     c+=barReflection(scr.x)*corners*(reflectionStrength*(1.+uRain*.7)+.82*bead);
   }
   if(uWipe>.0001){
-    float w=max(blade(glass,-.78),blade(glass,-.023));
+    float w=max(blade(glass,-.78),blade(glass,-.023))*inside;
     c=mix(c,vec3(.017,.019,.022),w*.96);
     focus=mix(focus,.82,w);
   }
@@ -379,6 +401,6 @@ void main(){
   float grit=hash(floor(dust));
   float particle=(1.-smoothstep(.07,.39,length(fract(dust)-.5)))*step(.991,grit);
   c+=particle*(.019+.14*max(c-.5,vec3(0.))+smoothstep(.03,.17,uDay)*.06);
-  c=dashboard(scr,c,focus);
+  c=dashboard(scr,exterior+(c-exterior)*inside,focus);
   gl_FragColor=vec4(c,focus);
 }

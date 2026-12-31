@@ -70,6 +70,7 @@ function contactMaterial(uniforms: Uniforms) {
 export class Traffic {
   private strobes = true
   private slots: T.Group[] = []
+  private player: Arrival = { s: 0, lane: 0, lateral: 0, shape: 0, speed: 0, paint: 3, tint: 0.28 }
   private front = new T.Vector3()
   private direction = new T.Vector3()
   private lens = new T.Vector3()
@@ -91,7 +92,7 @@ export class Traffic {
   ) {
     const plates = numberPlates()
     const footprint = new T.PlaneGeometry(1, 1, 1, 24).rotateX(-Math.PI / 2)
-    for (let i = 0; i < 3 + MAX_OUTBOUND; i++) {
+    for (let i = 0; i < 4 + MAX_OUTBOUND; i++) {
       const uniforms = {
         ...u,
         uDrive: { value: 0 },
@@ -126,6 +127,7 @@ export class Traffic {
       contact.frustumCulled = false
       car.add(body, contact)
       car.userData.body = body
+      car.userData.contact = contact
       car.userData.tow = uniforms.uTow.value
       if (i !== 2) {
         const plume = smoke(u)
@@ -209,7 +211,17 @@ export class Traffic {
     }
     return mat.uBulb.value.set(1.04 - 0.18 * v.tint, 0.84 + 0.13 * v.tint, 0.61 + 0.48 * v.tint)
   }
-  update(sim: Simulation, origin: number, camera: T.PerspectiveCamera, strobes: boolean) {
+  update(sim: Simulation, origin: number, camera: T.PerspectiveCamera, strobes: boolean, overhead = false) {
+    const car = this.slots[3 + MAX_OUTBOUND]
+    car.visible = overhead
+    if (overhead) {
+      this.drive(car, this.player, 0, sim.route, camera, +sim.braking)
+      const p = sim.pos
+      car.position.set(p.x, p.y + 0.035, p.z)
+      car.rotation.set(sim.pitch, -sim.bearing, sim.roll, 'YXZ')
+      car.userData.contact.visible = !sim.airborne
+      car.rotateY(Math.PI)
+    }
     this.strobes = strobes
     const u = this.u
     const service = this.slots[2]

@@ -2,6 +2,7 @@ import { Details, Finish as F, type XYZ } from './details'
 import { type Plot } from './plots'
 import type { Decor } from './decor'
 import { Holiday } from './holiday'
+import { island, roadHalfWidth, roadInset } from './island'
 import { hash, point, random, road } from './route'
 
 export const LOT_LIGHTS = 12
@@ -53,7 +54,9 @@ class House extends Details {
       else this.box(x + du, y + dy, z - out, W, H, D, c, f)
     }
     const edge = modern ? 0.064 : 0.093
-    slab(0, 0, 0.024, w + edge * 1.7, h + edge * 2, 0.094, frame)
+    // Only the jambs and rails surround the glass. A filled frame 5 mm
+    // behind the pane can win the depth test on the far side of the street.
+    for (const sign of [-1, 1]) slab(0, sign * (h + edge) * 0.5, 0.024, w + edge * 1.7, edge, 0.094, frame)
     const col = modern ? 0x477585 : 0x405264
     const shader = lit ? F.room : F.window
     if (side)
@@ -444,13 +447,17 @@ class House extends Details {
     const apron = this.lot.coastal ? 0xb1aca0 : this.pick([0x606060, 0x49484a, 0x646568, 0xbfb6a8])
     // Match the curve and crossfall of the road along the complete mouth,
     // then flatten the paving into the garage slab. Skirts close either side.
+    const track = r.route === 'island' ? island().nearest(r).track : undefined
     const edge = (t: number): XYZ => {
       const s = driveS + (t * (width + 0.64)) / (r.len * (1 - side * 4.3 * r.curve))
-      const p = point(road(s, r.route), side * 4.25, 0.014)
+      const p = track
+        ? point(island().frame(s, track), side * (roadHalfWidth(track) - 0.02))
+        : point(road(s, r.route), side * 4.25, 0.014)
+      if (track) p.y = island().height(p) - roadInset(track) + 0.012
       return [
-        (p.x - r.x) * r.sin - (p.z + r.s) * r.cos,
+        (p.x - r.x) * r.sin - (p.z - r.z) * r.cos,
         p.y - y,
-        (r.cos * (p.x - r.x) + r.sin * (p.z + r.s)) * side,
+        (r.cos * (p.x - r.x) + r.sin * (p.z - r.z)) * side,
       ]
     }
     const end = (t: number): XYZ => [drive + t * width, 0.052, 8.9]
@@ -635,7 +642,7 @@ class House extends Details {
           v = p[i + 2] * side
         p[i] = r.x + u * r.sin + v * r.cos
         p[i + 1] += y
-        p[i + 2] = base - r.s - u * r.cos + v * r.sin
+        p[i + 2] = base + r.z - u * r.cos + v * r.sin
       }
     }
     place(this.vertices, this.vertices.length, 3)

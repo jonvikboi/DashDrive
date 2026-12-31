@@ -14,6 +14,9 @@ import {
   smooth,
   terrain,
 } from './route'
+import { island } from './island'
+import { roadsideAt, lampPosition, overlaps } from './roadside'
+import { StreetModels } from './street-models'
 import { skerries } from './shore'
 import { frontage, garden, guardrail, plotAt, lotsInSection, type Plot } from './plots'
 import type { Scenery } from './scenery'
@@ -26,7 +29,7 @@ import { crossing, rampHeight, RAMP_EDGE, STUD, WARNING_DISTANCE } from './pavem
 
 const vec = new T.Vector3()
 export const NEAR = 224
-function geometryFromSurface(surface: Surface) {
+export function geometryFromSurface(surface: Surface) {
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.BufferAttribute(surface.position, 3))
   g.setAttribute('normal', new T.BufferAttribute(surface.normal, 3))
@@ -38,7 +41,7 @@ function geometryFromSurface(surface: Surface) {
 export function meshFromSurface(surface: Surface, mat: T.Material) {
   return new T.Mesh(geometryFromSurface(surface), mat)
 }
-class Strips extends Grid {
+export class Strips extends Grid {
   markers: number[] = []
   panel(r: Frame, d: number, h: number, w: number, height: number, kind: number, shade = 1, sign = 0) {
     if (kind === 2) {
@@ -130,12 +133,13 @@ function fixtures(f: Strips, r: Frame, side: number) {
 
 // Rounded chamfered housing with an inset lens on each sloping face.
 // One light fleck per stud keeps the distant glints in the same batch.
-function stud(f: Strips, r: Frame, d: number, tint: number) {
+export function stud(f: Strips, r: Frame, d: number, tint: number) {
   const w = STUD.width * 0.5,
     b = STUD.length * 0.5,
     h = STUD.height
+  const offset = r.route === 'island' ? island().height(point(r, d)) - r.y : 0
   const at = (x: number, z: number, y: number) => {
-    const p = point(r, d + x, y + r.grade * z)
+    const p = point(r, d + x, y + offset + r.grade * z)
     p.x += r.sin * z
     p.z -= r.cos * z
     return p
@@ -176,7 +180,7 @@ function stud(f: Strips, r: Frame, d: number, tint: number) {
   f.markers.push(p.x, p.y, p.z, tint)
 }
 
-function trafficCalming(f: Strips, start: number, route: Route) {
+export function trafficCalming(f: Strips, start: number, route: Route) {
   const site = crossing(start + SEG / 2)
   const warning = site.s - WARNING_DISTANCE
   if (warning >= start && warning < start + SEG) {
@@ -185,6 +189,11 @@ function trafficCalming(f: Strips, start: number, route: Route) {
     f.panel(road(warning - 0.06, route), -5.18, 1.86, 1.52, 1.52, 1, 1, HUMPS)
   }
   if (site.s < start || site.s >= start + SEG) return
+  const deck = (r: Frame, d: number, lift: number) => {
+    const p = point(r, d, lift)
+    if (route === 'island') p.y = island().height(p) + lift
+    return p
+  }
   const { half, kind } = site.profile
   const columns = [
     -RAMP_EDGE,
@@ -203,7 +212,7 @@ function trafficCalming(f: Strips, start: number, route: Route) {
       r = road(s, route)
     for (const d of columns) {
       const lift = rampHeight(site, s, d)
-      f.v(point(r, d, lift + 0.002), d, t, kind === 'bump' ? 3 : 4, lift)
+      f.v(deck(r, d, lift + 0.002), d, t, kind === 'bump' ? 3 : 4, lift)
     }
     if (i) f.row(columns.length)
   }
@@ -211,12 +220,12 @@ function trafficCalming(f: Strips, start: number, route: Route) {
   for (const dir of [-1, 1]) {
     for (const off of [-2.65, -0.36]) {
       const r = road(site.s + dir * (off - half), route)
-      for (const x of [-1, 1]) f.v(point(r, -1.86 * dir + x * 1.36, 0.006), x, off, 5)
+      for (const x of [-1, 1]) f.v(deck(r, -1.86 * dir + x * 1.36, 0.006), x, off, 5)
     }
     f.row(2)
   }
 }
-function sign(f: Strips, r: Frame, side: number, kind: number) {
+export function sign(f: Strips, r: Frame, side: number, kind: number) {
   if (kind >= 3) {
     const offset = side * 6.23
     f.post(r, offset, 2.68, 0.091, -1.75 - 2.3 * r.region.coast)
@@ -228,7 +237,7 @@ function sign(f: Strips, r: Frame, side: number, kind: number) {
   f.post(r, d, 1.91, 0.069, -1.12)
   f.panel(road(r.s - 0.06, r.route), d, kind ? 1.43 : 1.92, wide, kind ? 0.82 : wide, 1, 1, kind)
 }
-type Placement = {
+export type Placement = {
   x: number
   y: number
   z: number
@@ -236,9 +245,38 @@ type Placement = {
   size: number
   width: number
   tint: number
+  canyon?: number
   id: string
 }
+export function illuminate(home: T.Mesh, mats: Materials, surface: Surface) {
+  const { lamps, lampColors, bulbs } = surface
+  // One depth-tested point batch per decorated address, local to the
+  // same section as the property. Undecorated houses need no extra draw.
+  const previous = home.children[0] as T.Points | undefined
+  if (previous) {
+    home.remove(previous)
+    previous.geometry.dispose()
+  }
+  if (bulbs?.length) {
+    const lights = new T.BufferGeometry()
+    const data = new T.InterleavedBuffer(bulbs, 8)
+    lights.setAttribute('position', new T.InterleavedBufferAttribute(data, 3, 0))
+    lights.setAttribute('color', new T.InterleavedBufferAttribute(data, 3, 3))
+    lights.setAttribute('lamp', new T.InterleavedBufferAttribute(data, 2, 6))
+    const points = new T.Points(lights, mats.bulbs)
+    points.layers.set(1)
+    points.renderOrder = 2
+    home.add(points)
+  }
+  home.onBeforeRender = () => {
+    mats.homes.uniforms.uLotLights.value = lamps
+    mats.homes.uniforms.uLotColors.value = lampColors
+    mats.homes.uniformsNeedUpdate = true
+  }
+}
+
 class Section {
+  lamp?: ReturnType<typeof lampPosition>
   markers: number[]
   private notice: ReturnType<typeof roadsideSign>
   objects: T.Mesh[] = []
@@ -323,6 +361,23 @@ class Section {
     this.objects.push(pavement, floor, barriers)
     this.markers = metal.markers
     this.scatter()
+    const prop = roadsideAt(start, route)
+    if (prop) {
+      const model = new StreetModels()
+      model.add(prop, start)
+      const mesh = meshFromSurface(model.finish(), mats.roadside)
+      mesh.renderOrder = -2
+      this.objects.push(mesh)
+      if (prop.kind === 'lamp') this.lamp = lampPosition(prop)
+      this.plants = this.plants.filter(
+        p =>
+          !overlaps(
+            prop,
+            p,
+            0.38 + p.width * (p.id.startsWith('tree') ? 3 : p.id === 'boulder' ? 1.94 : 0.67),
+          ),
+      )
+    }
     this.dressHouses(mats, queue, decor)
   }
   dressHouses(mats: Materials, queue: Scenery, decor: Decor) {
@@ -341,30 +396,7 @@ class Section {
         this.homes.push(home)
         this.landscapeYard(lot)
       }
-      const { lamps, lampColors, bulbs } = surface
-      // One depth-tested point batch per decorated address, local to the
-      // same section as the property. Undecorated houses need no extra draw.
-      const previous = home.children[0] as T.Points | undefined
-      if (previous) {
-        home.remove(previous)
-        previous.geometry.dispose()
-      }
-      if (bulbs?.length) {
-        const lights = new T.BufferGeometry()
-        const data = new T.InterleavedBuffer(bulbs, 8)
-        lights.setAttribute('position', new T.InterleavedBufferAttribute(data, 3, 0))
-        lights.setAttribute('color', new T.InterleavedBufferAttribute(data, 3, 3))
-        lights.setAttribute('lamp', new T.InterleavedBufferAttribute(data, 2, 6))
-        const points = new T.Points(lights, mats.bulbs)
-        points.layers.set(1)
-        points.renderOrder = 2
-        home.add(points)
-      }
-      home.onBeforeRender = () => {
-        mats.homes.uniforms.uLotLights.value = lamps
-        mats.homes.uniforms.uLotColors.value = lampColors
-        mats.homes.uniformsNeedUpdate = true
-      }
+      illuminate(home, mats, surface)
     })
   }
   private landscapeYard(lot: Plot) {
@@ -600,6 +632,7 @@ class Section {
 }
 
 export class Forest {
+  readonly lamps: ReturnType<typeof lampPosition>[] = []
   private flecks = new T.BufferGeometry()
   private active = new Map<number, Section>()
   private batches: Record<string, T.InstancedMesh> = {}
@@ -632,14 +665,16 @@ export class Forest {
     scene.add(glints)
     for (const id in models) {
       const max = id.startsWith('far')
-        ? 1360
+        ? 1800
         : id === 'brush'
           ? 1100
           : id === 'grass'
             ? 1800
-            : id === 'boulder' || id === 'shrub'
-              ? 900
-              : 420
+            : id === 'boulder'
+              ? 3500
+              : id === 'shrub'
+                ? 1700
+                : 420
       const batch = new T.InstancedMesh(models[id], mats[id], max)
       if (id === 'grass' || id === 'fern' || id === 'shrub') batch.layers.set(2)
       batch.setColorAt(0, this.tint)
@@ -651,15 +686,38 @@ export class Forest {
       this.scene.add(batch)
     }
   }
-  private append(p: Placement, origin: number, id = p.id, rotation = p.rotation, transition = 0) {
+  append(p: Placement, origin: number, id = p.id, rotation = p.rotation, transition = 0) {
     const b = this.batches[id]
     if (b.count >= b.instanceMatrix.count) return
     this.matrix.makeRotationY(rotation)
     this.matrix.scale(vec.set(p.width, p.size, p.width))
     this.matrix.setPosition(p.x, p.y, p.z + origin)
     b.setMatrixAt(b.count, this.matrix)
-    b.setColorAt(b.count, this.tint.setRGB(p.tint, transition, 0))
+    b.setColorAt(b.count, this.tint.setRGB(p.tint, transition, p.canyon ?? 0))
     b.count++
+  }
+  islandBatches(markers: number[][], x: number, z: number) {
+    if (this.route !== 'island') {
+      for (const chunk of this.active.values())
+        for (const mesh of chunk.objects) {
+          mesh.removeFromParent()
+          mesh.geometry.dispose()
+          for (const child of mesh.children) (child as T.Points).geometry.dispose()
+        }
+      this.active.clear()
+      this.route = 'island'
+    }
+    let count = 0
+    const { position, color } = this.flecks.attributes
+    for (const a of markers)
+      for (let j = 0; j < a.length && count < position.count; j += 4) {
+        if ((a[j] - x) ** 2 + (a[j + 2] - z) ** 2 > 121 ** 2) continue
+        position.setXYZ(count, a[j], a[j + 1], a[j + 2])
+        color.setX(count++, a[j + 3])
+      }
+    this.flecks.setDrawRange(0, count)
+    position.needsUpdate = color.needsUpdate = true
+    for (const b of Object.values(this.batches)) b.count = 0
   }
   update(s: number, quality: number, yaw: number, aspect: number, route: Route, decor: Decor = 0) {
     const redress = this.decor !== decor
@@ -709,6 +767,7 @@ export class Forest {
         this.active.delete(base)
       }
     const center = road(s, route).x
+    this.lamps.length = 0
     let count = 0
     const markerPos = this.flecks.attributes.position
     const markerColor = this.flecks.attributes.color
@@ -721,6 +780,7 @@ export class Forest {
         this.active.set(i, chunk)
       } else if (redress) chunk.dressHouses(this.mats, this.queue, decor)
       for (const m of chunk.objects) m.position.z = origin - i
+      if (chunk.lamp) this.lamps.push(chunk.lamp)
       const a = chunk.markers
       for (let j = 0; j < a.length; j += 4) {
         if (-a[j + 2] - s > 121 || -a[j + 2] - s < -8) continue
@@ -777,6 +837,9 @@ export class Forest {
     this.flecks.setDrawRange(0, count)
     markerPos.needsUpdate = true
     markerColor.needsUpdate = true
+    this.flush()
+  }
+  flush() {
     for (const b of Object.values(this.batches)) {
       b.visible = b.count > 0
       if (!b.visible) continue

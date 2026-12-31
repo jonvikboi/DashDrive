@@ -1,3 +1,5 @@
+import { island } from './island'
+
 export const clamp = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x))
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t
 export const smooth = (a: number, b: number, x: number) => {
@@ -33,10 +35,11 @@ export const START_LANE = -2.68
 export const EDGE = 3.73
 export const RAIL = 4.86
 export const SEG = 32
-export const ROUTES = ['trip', 'forest', 'canyon', 'coast'] as const
+export const ROUTES = ['trip', 'forest', 'canyon', 'coast', 'island'] as const
 export type Route = (typeof ROUTES)[number]
-export type Biome = Exclude<Route, 'trip'>
+export type Biome = Exclude<Route, 'trip' | 'island'>
 export const roadNames: Record<Route, string> = {
+  island: 'Meridian Island',
   trip: 'Road trip',
   forest: 'Pine Forest',
   canyon: 'Red Canyon',
@@ -60,6 +63,7 @@ function ease(t: number) {
   return t * t * t * (10 + t * (6 * t - 15))
 }
 export function biome(s: number, route: Route = 'trip') {
+  if (route === 'island') return island().frame(s).region
   if (route === 'forest') return woods
   if (route === 'canyon') return sand
   if (route === 'coast') return ocean
@@ -141,6 +145,7 @@ function axis(s: number, route: Route, b: ReturnType<typeof biome>) {
   return { x, y }
 }
 export function road(s: number, route: Route = 'trip') {
+  if (route === 'island') return island().frame(s)
   const region = biome(s, route)
   const { x, y } = axis(s, route, region)
   const a = axis(s - 1, route, biome(s - 1, route)),
@@ -155,13 +160,14 @@ export function road(s: number, route: Route = 'trip') {
   const curve = (next - 2 * x + prev) / (len * len * len)
   const bank = clamp(-curve * 3.7, -0.055, 0.055)
   const grade = ((b.y - a.y) * 0.5) / len
-  return { s, x, y, sin, cos, yaw, len, grade, curve, bank, region, route }
+  return { s, x, y, z: -s, sin, cos, yaw, len, grade, curve, bank, region, route }
 }
 export type Frame = ReturnType<typeof road>
 export function point(r: Frame, d: number, dy = 0) {
-  return { x: r.x + r.cos * d, y: r.y + r.bank * d + dy, z: -r.s + r.sin * d }
+  return { x: r.x + r.cos * d, y: r.y + r.bank * d + dy, z: r.z + r.sin * d }
 }
 export function guardrail(s: number, side: number, route: Route = 'trip') {
+  if (route === 'island') return false
   const b = biome(s, route)
   if (b.coast > 0.38) return side < 0
   if (b.canyon > 0.45) return terrain(s / 78, side * 5521) > 0.59 && s > 155

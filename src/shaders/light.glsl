@@ -8,6 +8,8 @@ uniform vec2 uBlink;
 uniform vec2 uPolice;
 uniform mat4 uShadowProj;
 uniform highp sampler2DShadow uShadowMap;
+uniform int uStreetCount;
+uniform vec4 uStreet[6];
 uniform int uResponders;
 uniform vec4 uBars[4];
 uniform vec3 uStrobes[4];
@@ -185,6 +187,32 @@ vec3 lights(float intensity, float transmission){
   vec3 beamColor=vec3(1.,.984,.979)*(intensity*(1.-uDay*.81));
   return visitor(vP)+beamColor*transmission+patrol(lampSpace(vP))*(.29+.71*transmission);
 }
+// A downward, soft-edged pool from each luminaire. The wet road adds a
+// broken, stretched lobe along the reflection of the matching emitter.
+vec3 streetLight(vec3 n,float wet){
+  vec3 result=vec3(0.);
+  for(int i=0;i<6;i++){
+    if(i>=uStreetCount)break;
+    vec3 q=uStreet[i].xyz-vP;
+    float d2=dot(q.xz,q.xz);
+    if(q.y<.01||d2>360.)continue;
+    vec3 lamp=q*inversesqrt(dot(q,q)+.0001);
+    float face=max(0.,dot(n,lamp));
+    float falloff=1.-smoothstep(90.,338.,d2);
+    float beam=smoothstep(.33,.81,lamp.y);
+    float power=falloff*(.23+.77*face)*(.17+.92*beam)/(1.+.009*d2);
+    vec3 tint=uStreet[i].w>0.?vec3(1.,.721,.408):vec3(.78,.88,1.);
+    if(wet>.015){
+      vec3 eye=normalize(cameraPosition-vP);
+      vec3 axis=normalize(lamp+eye);
+      float along=dot(axis.xz,eye.xz);
+      float across=dot(axis.xz,vec2(-eye.z,eye.x));
+      power+=wet*falloff*exp(-11.*along*along-260.*across*across)*3.4;
+    }
+    result+=tint*abs(uStreet[i].w)*power;
+  }
+  return result;
+}
 vec3 mist(vec3 col,vec3 l){
   vec3 delta=vP-cameraPosition;
   float d=length(delta);
@@ -203,12 +231,12 @@ vec3 mist(vec3 col,vec3 l){
   if(uBeams>.5&&l.z>0.){
     float cone=exp(-sq(l.x/(1.+l.z*.58))-sq(l.y/(1.+l.z*.212)));
     float haze=(1.-exp(-d*.044))*(.123+.106*uRain+.218*uFog)*(1.-openSky*(.58*uDay+.24));
-    c+=cone*haze*vec3(.91,.94,1.)*(1.-uDay*.79)*(1.-smoothstep(.46,1.,f));
+    c+=cone*haze*vec3(.91,.94,1.)*(1.-uDay*.79)*(1.-smoothstep(.46,1.,f))*airPath();
   }
   if(uPolice.x+uPolice.y>.001){
     float side=smoothstep(-1.,1.,l.x/(1.4+abs(l.z)*.48));
     vec3 scatter=mix(vec3(1.,.036,.04)*uPolice.x,vec3(.036,.25,1.)*uPolice.y,side);
-    c+=(1.-f)*scatter*(.021+.071*uRain+.134*uFog)*(1.-uDay*.83)*smoothstep(0.,14.,d);
+    c+=airPath()*(1.-f)*scatter*(.021+.071*uRain+.134*uFog)*(1.-uDay*.83)*smoothstep(0.,14.,d);
   }
   return c;
 }
@@ -221,5 +249,8 @@ vec3 illuminate(vec3 surface,vec3 n,vec3 l,float ao,float softness){
   float transmission=lampVisibility(visibility);
   vec3 direct=sunlight()*(uDay*(uHasShadow>1.5?1.:visibility))*(key+.11*softness);
   vec3 lit=ambient()*ao+direct+(lights(lamp,transmission)+blinkLight(l)*transmission)*face;
+  #if defined(ROADSIDE) || defined(YARDS) || defined(LOT_LIGHTS)
+    if(uStreetCount>0) lit+=streetLight(n,0.);
+  #endif
   return surface*lit;
 }

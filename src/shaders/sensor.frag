@@ -3,8 +3,9 @@
 varying vec2 vUv;
 uniform sampler2D tExposure, tGlow;
 uniform vec2 uPixel;
-uniform float uSignalLost;
+uniform float uSignalLost, uMapLift, uMapOptics;
 uniform float uTime,uAspect,uStrength,uDay,uRain,uQuality,uCameraLook,uBloom;
+float lensLook(){return uCameraLook*(1.-smoothstep(0.,.27,uMapLift));}
 float sat(float x){return clamp(x,0.,1.);}
 float hash(vec2 a){
   vec3 p=fract(vec3(a.xyx)*vec3(.1031,.103,.0973));
@@ -16,7 +17,7 @@ const vec3 luma=vec3(.254,.666,.08);
 // A small sensor has a narrow useful range. It exposes for the road, lifts
 // shaded detail and rolls the sky into warm, nearly colourless highlights.
 vec3 develop(vec3 c,float radius2){
-  float k=uCameraLook;
+  float k=lensLook();
   float day=k*uDay;
   float Y=dot(c,luma);
   float nightLamp=(1.-uDay)*smoothstep(.42,1.2,max(c.r,max(c.g,c.b)));
@@ -34,8 +35,13 @@ vec3 develop(vec3 c,float radius2){
   float strip=smoothstep(.717,1.047,vUv.y-.073*sq(vUv.x-.5));
   c*=1.-day*strip*vec3(.438,.212,.293);
   c+=day*strip*vec3(.004,.022,.020);
-  float falloff=smoothstep(.17,1.08,radius2);
-  c*=1.-(.11+.31*k-.145*day)*falloff;
+  float falloff=(.11+.31*k-.145*day)*smoothstep(.17,1.08,radius2);
+  // Normalized screen coordinates give portrait and landscape the same
+  // gently shaded border. Only the island passes through this lens.
+  vec2 edge=vUv*2.-1.;
+  float rim=smoothstep(.21,1.7,dot(edge,edge));
+  float vignette=rim*(.53+.10*abs(edge.y));
+  c*=1.-mix(falloff,vignette,uMapOptics);
   float peak=max(c.r,max(c.g,c.b));
   if(peak>.715)c*=(.715+.333*(1.-exp(-3.*(peak-.715))))/peak;
   return c*.985+.003;
@@ -62,7 +68,7 @@ vec3 sampleSensor(vec2 uv){return texture2D(tExposure,uv).rgb;}
 // Ring samples record colour at lower resolution than brightness.
 vec3 optics(vec2 p,vec2 d,float radius2){
   vec4 centre=texture2D(tExposure,p);
-  float look=uCameraLook;
+  float look=lensLook();
   if(look+uStrength<.0001)return centre.rgb;
   float close=centre.a;
   float pitch=max(.72,1./(740.*uPixel.y));
@@ -125,6 +131,12 @@ void main(){
   float radius2=4.*dot(d*axis,d*axis)/dot(axis,axis);
   vec3 c=optics(p,d,radius2);
   c+=texture2D(tGlow,p).rgb*uBloom*(.58+uRain*.12);
+  // Expose moonlit terrain while retaining the actual time and weather.
+  float high=smoothstep(.106,.65,uMapLift);
+  float moon=high*(1.-smoothstep(.02,.68,uDay));
+  c*=1.+.12*high+2.62*moon;
+  vec3 shadows=sqrt(max(c,vec3(0.)))*vec3(.82,.94,1.08);
+  c+=moon*(shadows-c)*.94*(1.-smoothstep(.05,.65,dot(c,luma)));
   c=develop(c,radius2);
   if(uStrength>.0)c+=recordingNoise(gl_FragCoord.xy,tick,row,dot(c,luma));
   gl_FragColor=vec4(c,1.);

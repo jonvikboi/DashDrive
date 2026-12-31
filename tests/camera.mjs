@@ -190,8 +190,8 @@ try {
   }
   for (const test of tests) {
     assert.ok(test.low < 0.05 && test.off < 0.05, 'slow and disabled shutter')
-    assert.ok(test.fast > test.medium && test.medium > 0.12, 'progressive exposure')
-    assert.ok(test.fast > 0.5 && test.blur < test.original, 'nearby texture should streak')
+    assert.ok(test.fast > test.medium && test.medium > 2, 'progressive exposure')
+    assert.ok(test.fast > 4.5 && test.blur < test.original * 0.8, 'nearby texture should streak')
     assert.ok(test.centre < test.fast * 0.22, 'vanishing point remains clear')
     assert.ok(test.hood < 0.08, 'dashboard stays fixed')
     assert.ok(test.max > test.fast && test.zero < 0.05, 'slider range')

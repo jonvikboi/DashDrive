@@ -34,7 +34,7 @@ export function rampSpeed(s: number, direction: number, braking: number, length:
 }
 
 export type RoadHit = {
-  kind: 'stud' | 'bump' | 'hump'
+  kind: 'stud' | 'bump' | 'hump' | 'cone'
   time: number
   side: number
   axle: number
@@ -54,9 +54,17 @@ export class Suspension {
   private pitchRate = 0
   private rollRate = 0
   hits: RoadHit[] = []
-  reset() {
+  reset(clearHits = true) {
     this.lift = this.pitch = this.roll = this.velocity = this.pitchRate = this.rollRate = 0
-    this.hits.length = 0
+    if (clearHits) this.hits.length = 0
+  }
+  cone(time: number, side: number, force: number) {
+    if (this.hits.length >= 24) this.hits.shift()
+    this.hits.push({ kind: 'cone', time, side, axle: 1, force })
+  }
+  touchdown(time: number, force: number) {
+    if (this.hits.length >= 24) this.hits.shift()
+    this.hits.push({ kind: 'hump', time, side: 0, axle: -1, force: force * 1.5 })
   }
   private strike(kind: RoadHit['kind'], time: number, side: number, axle: number, force: number) {
     const impulse = force * (kind === 'stud' ? 0.056 : kind === 'bump' ? 0.43 : 0.32)

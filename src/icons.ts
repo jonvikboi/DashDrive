@@ -1,4 +1,5 @@
 const paths: Record<string, string> = {
+  nitro: '<path d="m4 8 8-5 8 5m-16 6 8-5 8 5m-16 6 8-5 8 5" stroke-width="2.7"/>',
   roads: '<path d="M3 20 8.5 4m7 0L21 20M12 4v2m0 4v3m0 4v3"/>',
   check: '<path d="m5 12 4.5 4.5L19 7" stroke-width="2.5"/>',
   sound: '<path d="M11 4 5.7 9H3v6h2.7l5.3 5zM15 8a5.6 5.6 0 0 1 0 8M18 4.8a10 10 0 0 1 0 14.4"/>',

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { Details, Finish as F, type XYZ } from './details'
-import { dimensions, shipping, type VesselKind } from './navigation'
+import { dimensions, islandShipping, shipping, type VesselKind } from './navigation'
 import { random } from './route'
 import type { Simulation } from './sim'
 import { meshFromSurface } from './world'
@@ -241,7 +241,12 @@ export class Marine {
     return hull
   }
   update(sim: Simulation, origin: number, horizon: number) {
-    const boats = horizon > 0 ? shipping(sim.s, sim.route, sim.time, sim.events.rain, horizon) : []
+    const boats =
+      sim.route === 'island'
+        ? islandShipping(sim.pos, sim.time, sim.events.rain, horizon)
+        : horizon > 0
+          ? shipping(sim.s, sim.route, sim.time, sim.events.rain, horizon)
+          : []
     const count = Math.min(MAX_VESSELS, boats.length)
     this.uniforms.uWakeCount.value = count
     for (let i = 0; i < count; i++) {

@@ -54,6 +54,11 @@ void main(){
     coast*=mix(.45,1.,smoothstep(.23,2.14,vP.y));
     surface=mix(surface,mix(gravel,coast,verge),vC.y);
   }
+  if(m.x>300. && vC.y>.5){
+    vec3 beach=texture2D(tSand,vP.xz/6.).rgb*vec3(1.22,1.08,.83);
+    beach*=.55+.5*smoothstep(.3,1.7,vP.y);
+    surface=mix(surface,beach,1.-smoothstep(1.1,3.3,vP.y+.56*shade));
+  }
   vec3 spill=vec3(0.);
   if(vC.z<.999){
     float blade=texture2D(tLitter,m*.64).g;

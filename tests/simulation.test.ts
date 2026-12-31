@@ -37,6 +37,9 @@ test('no autonomous throttle and no power with ignition off', () => {
 })
 test('braking, reverse, handbrake and recovery', () => {
   const s = new Simulation()
+  // This unsteered exercise crosses the centre line. A random head-on
+  // crash during the final launch would test collision braking instead.
+  s.traffic.density = 0
   run(s, 2.8, { gas: 1 })
   const before = s.speed
   run(s, 0.45, { brake: 1 })

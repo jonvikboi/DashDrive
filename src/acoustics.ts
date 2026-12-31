@@ -5,7 +5,7 @@ import { clamp, smooth } from './route'
 import type { Simulation } from './sim'
 
 type Strike = RoadHit['kind'] | 'crash'
-export const durations = { stud: 0.106, bump: 0.28, hump: 0.37, crash: 0.79 }
+export const durations = { stud: 0.106, bump: 0.28, hump: 0.37, cone: 0.235, crash: 0.79 }
 
 // Synthesize a short tyre carcass and suspension response once per surface.
 // A stud has a hard leading tick, a hump loads the springs more gradually.
@@ -14,7 +14,7 @@ export function strikeWave(kind: Strike, samples: Float32Array, rate: number, rn
   const crash = kind === 'crash',
     stud = kind === 'stud',
     rubber = kind === 'bump'
-  const bass = stud ? 172 : rubber ? 84 : crash ? 58 : 64
+  const bass = kind === 'cone' ? 232 : stud ? 172 : rubber ? 84 : crash ? 58 : 64
   const decay = stud ? 62 : rubber ? 22 : crash ? 14 : 17
   let low = 0,
     mid = 0,
@@ -38,6 +38,12 @@ export function strikeWave(kind: Strike, samples: Float32Array, rate: number, rn
     let v = hit * body + edge * tread
     if (stud) v += 0.25 * Math.sin(phase * 4.82) * Math.exp(-t * 123)
     if (rubber) v += 0.17 * Math.sin(phase * 3.26) * Math.exp(-t * 37)
+    if (kind === 'cone') {
+      const shell = Math.exp(-26 * t) * (0.58 * Math.sin(phase) + 0.37 * Math.sin(phase * 1.86) + 0.24 * mid)
+      const foot =
+        t > 0.034 ? Math.exp(-53 * (t - 0.034)) * (0.43 * (high - mid) + 0.28 * Math.sin(phase * 0.48)) : 0
+      v = shell + foot
+    }
     if (crash) {
       const crunch = Math.exp(-7.8 * t) * (0.44 + 0.56 * Math.sin(128 * t) ** 2)
       const buckle = Math.exp(-Math.abs(t - 0.063) * 66) + 0.62 * Math.exp(-Math.abs(t - 0.152) * 51)

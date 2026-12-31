@@ -1,5 +1,6 @@
 // Length includes bumpers. Width is the body envelope, excluding mirrors.
 // The asset preparation step scales every mesh uniformly to these lengths.
+// Roof heights include rooftop equipment, measured from the scaled models.
 export const SEDAN = 0
 export const POLICE = 1
 export const AMBULANCE = 2
@@ -8,12 +9,12 @@ export const BUS = 4
 export const SEMI = 5
 export const isResponder = (shape: number) => shape === POLICE || shape === AMBULANCE
 export const fleet = [
-  { name: 'Sedan', mass: 1560, length: 4.52, width: 1.9, heavy: false },
-  { name: 'Police', mass: 1840, length: 5.26, width: 1.94, heavy: false },
-  { name: 'Ambulance', mass: 4610, length: 6.52, width: 2.6, heavy: true },
-  { name: 'BoxTruck', mass: 5270, length: 7.42, width: 2.81, heavy: true },
-  { name: 'Bus', mass: 9350, length: 11.86, width: 2.87, heavy: true },
-  { name: 'Semi', mass: 24600, length: 19.36, width: 2.8, heavy: true },
+  { name: 'Sedan', mass: 1560, length: 4.52, width: 1.9, height: 1.44, heavy: false },
+  { name: 'Police', mass: 1840, length: 5.26, width: 1.94, height: 1.86, heavy: false },
+  { name: 'Ambulance', mass: 4610, length: 6.52, width: 2.6, height: 2.44, heavy: true },
+  { name: 'BoxTruck', mass: 5270, length: 7.42, width: 2.81, height: 3.15, heavy: true },
+  { name: 'Bus', mass: 9350, length: 11.86, width: 2.87, height: 3.44, heavy: true },
+  { name: 'Semi', mass: 24600, length: 19.36, width: 2.8, height: 3.94, heavy: true },
 ]
 // Keep the parked cruiser inside the guardrail with room for its mirrors.
 export const PATROL_OFFSET = 3.63

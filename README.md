@@ -1,8 +1,8 @@
 # DashDrive
 
-An endless browser driving simulator seen through a dashcam. Follow the glow of roadside reflectors through a midnight forest, overtake traffic in Red Canyon, or switch on cruise control and watch the waves along the Pacific Coast.
+A browser driving simulator with a dashcam view, an open island and four endless drives. Follow the glow of roadside reflectors through a midnight forest, overtake traffic in Red Canyon, or switch on cruise control and watch the waves along the Pacific Coast.
 
-[Quick start](#quick-start) · [Controls](#handling-and-drifting) · [Holiday lights](#holiday-lights) · [Dashboard figures](#dashboard-figures) · [Deploy to Vercel](VERCEL.md) · [Development](#develop)
+[Quick start](#quick-start) · [Island map](#meridian-island) · [Controls](#handling-and-drifting) · [Holiday lights](#holiday-lights) · [Dashboard figures](#dashboard-figures) · [Deploy to Vercel](VERCEL.md) · [Development](#develop)
 
 ![Police car and oncoming ambulance reflected on a wet forest road](docs/pine-forest.jpg)
 
@@ -27,6 +27,7 @@ The engine is running, the high beams are on and the wipers are automatic. Press
 
 | Try a drive | What to look for |
 | --- | --- |
+| [Meridian Island](http://127.0.0.1:5173/?road=island&sky=midday) | Open the island map with **M** and take a dirt shortcut to Copper Pass. |
 | [Forest in the rain](http://127.0.0.1:5173/?road=forest&sky=midnight&weather=rain&lights=low&toy=ghost) | Brake lights stretch into two red reflections as traffic slows for a corner. |
 | [Canyon at midday](http://127.0.0.1:5173/?road=canyon&sky=midday&toy=deadpool) | Tap Deadpool to test his three springs, then try a high-speed pass. |
 | [Coast at sunset](http://127.0.0.1:5173/?road=coast&sky=sunset&toy=raccoon) | Follow the cliff road as the surf breaks below and traffic switches its lights on. |
@@ -35,9 +36,23 @@ These links use the local development server. On a hosted copy, keep the query s
 
 For an offline copy, run `npm run portable` and open **portable/DashDrive.html** in Chrome or Edge. This generated file includes the game, 3D models, sounds and fonts. No server or network is required to play it.
 
+## Meridian Island
+
+New drives start on the Northshore section of a 4.7 km coastal loop. Explore 11.3 km of connected roads and trails or take the car across grass, sand and the beach. Tyre grip and rolling resistance change with the surface. Traffic follows the coastal loop. **R** stops the car on the nearest road or trail.
+
+- Press **M** or tap the circular minimap. Driving pauses as the dashcam rises over your car and turns north. The roads, terrain, trees, houses, traffic and lights stay in the same 3D scene throughout the trip up and back. Roads, pins and place names fade in as the view settles. A soft vignette and a separate bloom profile ease in during the climb. Zoom in to see your car inside its blue ring.
+- Drag to pan and use the wheel, pinch or **+** and **−** to zoom. **Home** centers the car and **0** fits the island. You can also pan with the arrow keys and select the center with **Enter**.
+- Choose a landmark or any point on land. **Set waypoint** keeps the blue route on the minimap when you return with **M**, **Esc** or **Back to drive**. The route updates as you drive. Open the map again to clear or replace it.
+- **Teleport** brings the camera down at the selected point with the vehicle stopped. Obstructed destinations move to nearby clear ground. Ocean selections are unavailable.
+- **Esc → Roads** switches between the island and the endless drives. **O** toggles audio everywhere.
+
+Streetlights illuminate the pavement after dusk. Look for shelters and power lines in the villages, benches at scenic stops, and reflective chevrons on winding trails. Clipping a cone sends it tumbling with a hollow knock. Fixed roadside objects such as guardrails and barricades can stop the car. The map checks for obstructions before placing you.
+
 ## Driving
 
 Use **A** and **D** to steer, **S** to brake and **R** to recover. You control the wheel through every bend in manual mode. **C** turns on cruise control, which steers in the left lane and slows for bends, bumps and humps. Cruise uses your current speed as its target, or 60 km/h if you start below 10 km/h. Steer, use either pedal, pull the handbrake or press **C** again to take over.
+
+Hold either **Shift** key for unlimited nitro. It supplies its own throttle and cancels cruise. Release to coast, or keep **W** held to return to normal acceleration. The boost can reach about 374 km/h on level asphalt. It has no cooldown or fuel meter. Braking, reversing and switching the engine off cut the boost.
 
 You can press **C** while holding **W**, then release **W**. A fresh press of **W** returns control to you.
 
@@ -51,7 +66,7 @@ A hard rear impact transfers speed into the vehicle ahead. A head-on hit can kno
 
 Watch for the yellow hump sign and white approach arrows. Broad striped humps give a longer suspension movement than the short black-and-yellow bumps. Each axle makes a separate sound as it crosses. The raised reflectors beside the centre and edge lines click under individual tyres.
 
-On open shoulders you can steer back from up to 7.35 metres either side of the road centre. Stay beyond that limit for more than 0.42 seconds and the dashcam cuts to static for 0.38 seconds as the car returns to the left lane at a stop. Guardrails still stop you where they border the road. Press **R** to return manually.
+On the endless drives, you can recover on an open shoulder up to 7.35 metres from the road centre. Stay beyond that limit for more than 0.42 seconds and the dashcam cuts to static for 0.38 seconds as the car returns to the left lane at a stop. Guardrails still stop you where they border the road. Press **R** to return manually.
 
 Press **Esc** for controls, trip information and settings. Try **Settings → Weather now → Thunderstorm** to see rain and lightning. **T** cycles through sky presets.
 
@@ -87,7 +102,7 @@ Combine launch options to share a drive. For example, `/?road=coast&sky=overcast
 
 | URL option | Values |
 | --- | --- |
-| `road` | `trip`, `forest`, `canyon`, `coast` |
+| `road` | `island` (default), `trip`, `forest`, `canyon`, `coast` |
 | `sky` | `midnight`, `midday`, `overcast`, `sunset` |
 | `weather` | `rain`, `storm` |
 | `lights` | `off`, `low`, `high` (default) |
@@ -108,6 +123,8 @@ Drag to rotate, scroll or pinch to zoom and tap the toy or press **Bobble** to t
 
 ### Handling and drifting
 
+Slow down before a blind crest, or build up speed on the approach to jump it. Each wheel loads and unloads independently. Once the tyres leave the ground, steering, braking and nitro cannot change your trajectory. The springs compress on landing and grip returns as the tyres take the weight.
+
 **Arcade** is the default. It turns in faster, carries more grip at speed and shifts more quickly. Choose **Esc → Settings → Handling → Classic** for slower steering response and more gradual breakaway. **Steering response** changes how much the front wheels turn.
 
 Try the first left bend in Pine Forest at about 60 km/h. Steer with **A**, hold **Space** for about a third of a second and release it as the rear starts to swing out. A longer pull increases the angle. Feed in a little throttle to hold the slide, then ease off or steer briefly in the opposite direction to catch it. Leave more room in the rain. A quick tap makes only a small correction. At parking speed, in reverse or with the wheel straight the handbrake slows the car. Steering or pulling the handbrake disengages cruise.
@@ -115,6 +132,7 @@ Try the first left bend in Pine Forest at about 60 km/h. Steer with **A**, hold 
 | Keyboard | Standard gamepad | Action |
 | --- | --- | --- |
 | W / ↑ | RT | Accelerate |
+| Shift | View + RT | Hold for unlimited nitro |
 | S / ↓ | LT | Brake, then hold when stopped to reverse |
 | A, D / ←, → | Left stick | Steer |
 | Space | A | Handbrake, hold briefly while turning to start a drift |
@@ -133,7 +151,8 @@ Try the first left bend in Pine Forest at about 60 km/h. Steer with **A**, hold 
 | H | Left stick click | Hold the horn |
 | T | D-pad right | Advance through Midnight → Midday → Overcast → Sunset → Midnight |
 | X | | Switch house decor between Off, Christmas and Halloween |
-| M | | Mute or restore sound |
+| M | | Open or close the island map |
+| O | | Mute or restore sound |
 | F | | Toggle fullscreen |
 | U | | Keep only the bottom dashcam stamp and any touch controls |
 | Esc, P or / | Start | Pause or resume |
@@ -144,7 +163,7 @@ Police cruisers switch between a slow wail and a quick yelp. Ambulances use a tw
 
 **Your police lights** use flashing red and blue light. They start off. Turning the lights on leaves the siren silent, and switching them off also stops the siren. The lightbar button at the top right reveals the flash pattern and siren controls. With a standard controller, View is the left centre button, also called Back or Select.
 
-**Mobile steering** defaults to **Tilt** on phones and tablets. Hold the device comfortably, tap **Enable tilt** if prompted, then tip the left or right edge down to steer. Use the onscreen pedals and handbrake as usual. Tap **Recenter** to set a new straight-ahead position.
+**Mobile steering** defaults to **Tilt** on phones and tablets. Hold the device comfortably, tap **Enable tilt** if prompted, then tip the left or right edge down to steer. Use the onscreen pedals and handbrake as usual. Hold the blue chevrons above the accelerator for nitro. Tap **Recenter** to set a new straight-ahead position.
 
 Choose **Settings → Mobile steering → Buttons** to keep the arrows. Your choice is saved on this device. If motion access is unavailable or denied, the arrows stay usable. For tilt, use HTTPS or localhost. You can enable **Touch controls** in Settings on other devices. Sound starts after a click, tap or keypress.
 
@@ -158,8 +177,8 @@ Choose **Settings → Mobile steering → Buttons** to keep the arrows. Your cho
 - Watch for eight unusual warning signs. Pointing the headlights at the reflective yellow panels makes them glow. One sign has an opinion about the horn.
 - Every 5–10 minutes of driving, a shower, thunderstorm, fog bank or roadside assistance vehicle can appear. Each draw excludes the last encounter. The countdown stops while paused or parked. A manual weather preview starts a new countdown.
 - Wet asphalt reduces grip and dries gradually. Storms have heavier rain, irregular lightning and delayed thunder. Wind and speed shape the rain outside. Drops on the curved glass run down at low speeds and up in fast airflow. Wipers clear the areas swept by the blades.
-- In **Esc → Settings**, **Dashcam look** adjusts the muted colors, smoked windshield, lens curvature and softer edges. **VHS grain** controls the moving noise and faint scan lines separately. The defaults are 78% and 23%. Both go down to zero. **Headlight bloom** controls light scatter. Your choices are saved in this browser when local storage is available.
-- **Motion blur** in **Esc → Settings** starts at 45%. It builds gradually above 76 km/h and follows travel and rotation through a drift. The dashboard, hood and timestamp stay sharp. Set the slider to zero to keep the other camera effects, or switch off **Camera motion** to also disable rolling shutter and reduce vibration.
+- In **Esc → Settings**, **Dashcam look** adjusts the muted colors, smoked windshield, lens curvature and softer edges. **VHS grain** controls the moving noise and faint scan lines separately. The defaults are 78% and 23%. Both go down to zero. **Bloom** adjusts the glow around headlights, bright coastlines and the highlighted route on the map. Your choices are saved in this browser when local storage is available.
+- **Motion blur** in **Esc → Settings** starts at 45%. It builds gradually above 72 km/h and follows travel and rotation through a drift. The dashboard, hood and timestamp stay sharp. Set the slider to zero to keep the other camera effects, or switch off **Camera motion** to also disable rolling shutter and reduce vibration.
 - Automatic graphics varies resolution and vegetation detail with measured frame time. Five consecutive frames below 15 fps trigger a faster reduction in detail. Sustained fast frames restore quality gradually. Shadows update every rendered frame across all quality levels. Balanced and High include screen-space reflections. Brake-light reflections on wet pavement work at all three levels.
 
 ## Develop
@@ -187,6 +206,8 @@ Use `npm.cmd` if Windows blocks `npm.ps1`. For hosting, [follow the Vercel guide
 | `npm run test:controls` | Exercise simulated gamepad buttons and check the portable layout on six mobile viewports |
 | `npm run test:tilt` | Simulate phone rotation, motion permission, sensor loss and saved steering preferences in Chrome |
 | `npm run test:camera` | Check lens settings, grain, color, and depth-based speed blur at all three detail levels |
+| `npm run test:flicker` | Check distant glass, signs and reflective barriers against a high-precision depth reference in Chrome |
+| `npm run test:map` | Trace the driving camera through ascent, street zoom, waypoint selection and teleport in Chrome |
 | `npm run test:optics` | Measure road illumination, glare, police lighting, bloom and the four sky presets in WebGL |
 | `npm run test:traffic` | Check brake lamps and wet reflections at all three graphics levels, the dashboard spring and touch layout |
 | `npm run test:fleet` | Check all six models in both lanes, emergency strobes, daylight visibility, roadside spill and wet reflections in Chrome |
@@ -205,8 +226,10 @@ Set `BROWSER_CHANNEL=msedge` to run the browser tests with Microsoft Edge. Test 
 
 - `src/launch.ts` times the title jump and dial rise. `src/instrument.ts` draws the flame and lettering together. A temporary worker animates the intro on supported browsers while the road loads. `src/loading.ts` starts the drive before opening the two shutters and releases their canvases afterwards.
 - `src/holiday.ts` builds decorations in the coordinate system of each property. The strings use a single point batch per decorated home. A vertex shader animates the bulbs from the simulation clock, so pausing also freezes the display.
-- `src/sim.ts` advances the car, signals, wipers and weather at 120 Hz. The drivetrain uses automatic shifts, speed-dependent steering, slip and wet grip. This is a driving game with simplified vehicle physics.
+- `src/sim.ts` advances the car, signals, wipers and weather at 120 Hz. The drivetrain uses automatic shifts, speed-dependent steering, slip and wet grip. `src/chassis.ts` integrates gravity, pitch, roll and four damped springs at the same rate. The car can jump, land and lose traction. The model omits rollovers and body deformation.
+- `src/island-view.ts` keeps one set of Meridian Island meshes. `src/map-flight.ts` widens the driving camera's view and continuously flattens perspective until map coordinates line up at every elevation. `src/map.ts` draws labels, directions and pins over the WebGL view.
 - `src/route.ts` and `src/world.ts` stream a deterministic road in 32-metre sections. Nearby 3D trees transition to distant canopy images rendered from the same meshes. A worker prepares 512-metre landscape blocks, house meshes and shoreline maps ahead of the car. The main thread can build a missing block synchronously after a jump. Objects fade out with distance and the horizon fog matches across terrain, sky and water.
+- `src/roadside.ts` places fixtures along each route, leaving junctions and driveways clear. `src/street-models.ts` batches their geometry by road section. At night, the six nearest lamps can light vehicles, nearby surfaces and wet asphalt.
 - `src/plots.ts` plans lots and grades the terrain. `src/houses.ts` builds a single indexed mesh per address. Each property shares its entrance and setback with the guardrails, sign placement and foliage. The same lighting and shadow passes cover the road and the buildings.
 - `src/coast.ts`, `src/shore.ts` and the ocean shaders animate seven crossing Gerstner waves. `src/navigation.ts` samples the same swell under the hulls in `src/marine.ts`. The ocean shader draws bow waves and prop wash from the vessels’ positions. Balanced and High add screen-space reflections to the sea and swimming pools.
 - `src/oncoming.ts` and `src/outbound.ts` manage traffic. `src/fleet.ts` shares vehicle masses and dimensions. `src/impact.ts` resolves impacts using relative velocity, mass and a small rebound, then applies rolling resistance and wet braking. `src/vehicle.ts` places each body and the semi's articulated trailer on the road. `src/traffic.ts` draws each vehicle as a single textured mesh with rolling wheels and working lamps. `src/emergency.ts` synchronises emergency light patterns, coloured spill, reflections and windshield glare. The nearest two active lightbars illuminate the scene. Disabled vehicles add a single instanced smoke draw and pulse their indicators.

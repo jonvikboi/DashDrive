@@ -93,6 +93,40 @@ export function floatHull(
   }
 }
 
+// The island has four exposed coasts. Keep the shipping lanes outside
+// the headlands, with inshore launches and deeper water for cargo ships.
+export function islandShipping(p: { x: number; z: number }, time: number, rain: number, horizon: number) {
+  const vessels = []
+  for (const [horizontal, edge] of [
+    [true, -755],
+    [true, 790],
+    [false, -953],
+    [false, 967],
+  ] as const) {
+    for (const { lane, spacing, speed, offset } of tracks) {
+      const cross = edge + Math.sign(edge) * (lane - INSHORE)
+      const along = horizontal ? p.x : p.z
+      const phase = offset + speed * time
+      const first = Math.round((along - phase) / spacing)
+      for (let i = first - 1; i <= first + 1; i++) {
+        const at = i * spacing + phase
+        const x = horizontal ? at : cross,
+          z = horizontal ? cross : at
+        const range = Math.hypot(x - p.x, z - p.z)
+        if (range >= horizon) continue
+        const kind: VesselKind =
+          lane === SHIPPING ? (i % 2 ? 'ferry' : 'freighter') : lane === INSHORE ? 'sport' : 'runabout'
+        const dx = horizontal ? Math.sign(speed) : 0,
+          dz = horizontal ? 0 : Math.sign(speed)
+        const fade = 1 - smooth(horizon * 0.64, horizon * 0.96, range)
+        const pose = floatHull(kind, x, -z, dx, dz, 0, time, rain, range)
+        vessels.push({ x, s: -z, kind, dx, dz, fade, curve: 0, ...pose })
+      }
+    }
+  }
+  return vessels
+}
+
 export function shipping(s: number, route: Route, time: number, rain: number, horizon: number) {
   if (route !== 'trip' && route !== 'coast') return []
   const vessels = []

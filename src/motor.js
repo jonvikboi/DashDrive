@@ -7,6 +7,7 @@ class Motor extends AudioWorkletProcessor {
       load: 0,
       v: 0,
       bumps: 0,
+      contact: 1,
       rain: 0,
       surf: 0,
       starter: 0,
@@ -40,6 +41,8 @@ class Motor extends AudioWorkletProcessor {
     }
     this.phase = this.whine = this.squeal = this.exhaust = this.firing = this.reply = 0
     this.wail = this.sweep = this.siren = 0
+    this.contact = 1
+    this.nitro = this.valve = this.turbine = 0
     this.gas = this.rpm = this.velocity = this.horn = this.skid = this.idle = 0
     this.low = this.band = this.rumble = this.high = this.staticMix = 0
     this.surf = this.undertow = this.foam = 0
@@ -166,6 +169,7 @@ class Motor extends AudioWorkletProcessor {
       this.gas += (p.load - this.gas) * 0.0013
       this.rpm += (p.rpm - this.rpm) * 0.0024
       this.velocity += (p.v - this.velocity) * 0.001
+      this.contact += ((p.contact ?? 1) - this.contact) * 0.0016
       this.skid += (p.skid - this.skid) * 0.00077
       this.horn += (p.horn - this.horn) * 0.003
       this.reply += (p.reply - this.reply) * 0.0026
@@ -210,7 +214,8 @@ class Motor extends AudioWorkletProcessor {
           0.018 * Math.sin(this.whine) * load +
           lift * bank * 0.086) *
         idle
-      const road = (this.rumble * 1.19 + this.low * 0.71 + this.band * (0.156 + 0.155 * p.rain)) * vel
+      const road =
+        (this.rumble * 1.19 + this.low * 0.71 + this.band * (0.156 + 0.155 * p.rain)) * vel * this.contact
       const wind = (this.low * 0.86 + this.band * 0.12) * vel * vel
       const rain = (this.band * 0.25 + white * 0.05 + this.low * 0.43) * p.rain
       const bumps = (p.bumps * vel + p.impact) * (this.low * 1.4 + this.rumble * 2.3 + this.band * 0.24)
@@ -232,7 +237,20 @@ class Motor extends AudioWorkletProcessor {
         this.wail += step * (831 - 298 * Math.cos(this.sweep))
         warning = this.siren * (0.1 * Math.sin(this.wail) + 0.022 * Math.sin(this.wail * 3))
       } else this.sweep = 0
-      const mix = motor + road + wind + rain + bumps + slide + horn + mechanical + warning
+      // A short valve transient feeds a continuous induction rush. Smooth
+      // the control blocks here so the hiss stays clean at low frame rates.
+      const boost = p.nitro ?? 0
+      this.nitro += (boost - this.nitro) * 0.0012
+      this.valve += (boost - this.valve) * 0.00012
+      let rush = 0
+      if (this.valve > 0.0003 || this.nitro > 0.0003) {
+        this.turbine += step * (335 + this.valve * 620 + rpm * 0.029)
+        rush =
+          this.nitro *
+          (this.low * 0.64 + 0.24 * this.band + 0.084 * (white - this.band) + 0.026 * Math.sin(this.turbine))
+        rush += Math.abs(this.nitro - this.valve) * (0.53 * this.high + 0.27 * white)
+      }
+      const mix = motor + road + wind + rain + bumps + slide + horn + mechanical + warning + rush
       const space = this.high * (0.027 * vel + 0.065 * p.rain)
       const echo =
         this.reply > 0.0001

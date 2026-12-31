@@ -2,13 +2,14 @@ uniform vec4 uWaves[7];
 uniform vec2 uAnchor;
 uniform vec3 uBay;
 uniform float uRain;
+uniform float uIsland;
 uniform sampler2D tShore;
 varying vec3 vSea,vNormal;
 varying float vBreaking,vCrest;
 void main(){
   vec2 xz=position.xz+uAnchor;
   float dist=length(xz-cameraPosition.xz);
-  vec2 uv=(vec2(xz.x,-xz.y)+vec2(320.,256.))/vec2(512.,1024.);
+  vec2 uv=uIsland>.5 ? xz/vec2(2307.,1731.)+.5 : (vec2(xz.x,-xz.y)+vec2(320.,256.))/vec2(512.,1024.);
   float water=texture2D(tShore,uv).r;
   float shoal=1.-smoothstep(.032,.48,water);
   vec2 push=vec2(0.);

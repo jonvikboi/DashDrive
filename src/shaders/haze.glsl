@@ -1,5 +1,8 @@
 uniform float uDay,uDusk,uSunrise,uOvercast,uTime,uRain,uFog,uFlash,uCanyon,uCoast;
-uniform float uHorizon;
+uniform float uHorizon,uAltitude;
+// The dashcam's short horizontal visibility range applies inside the
+// ground mist. A steep view from above crosses much less of that layer.
+float airPath(){return 1.-smoothstep(2.,64.,uAltitude);}
 float openness(){return smoothstep(.015,.94,uCanyon+uCoast);}
 vec3 airColor(){
   vec3 air=mix(vec3(.038,.052,.087),vec3(.691,.775,.85),uDay);
@@ -12,6 +15,7 @@ vec3 airColor(){
 // The last geometry on a straight is always deeper into the haze than
 // these distances. Rain and moving fog banks only ever shorten the view.
 float density(float d){
+  d*=airPath();
   float t=d/uHorizon;
   float water=d*(.004*uRain+.048*uFog);
   float base=1.-exp(-t*(.68+.62*uOvercast+.22*uCoast)-t*t*1.31-water);
@@ -22,6 +26,7 @@ float coverage(){
   return fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
 }
 void distanceFade(float d,float from,float to){
+  d*=airPath();
   if(d>=to||(d>from&&coverage()<smoothstep(from,to,d)))discard;
 }
 #endif

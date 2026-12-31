@@ -28,6 +28,7 @@ const command = (key: string, label: string, glyph: string, style = '') =>
 const controls = [
   [
     ['Accelerate', 'W ↑'],
+    ['Nitro (hold)', 'Shift'],
     ['Brake / reverse', 'S ↓'],
     ['Steer', 'A D ← →'],
     ['Handbrake / drift', 'Space'],
@@ -47,7 +48,8 @@ const controls = [
     ['Time of day', 'T'],
     ['Change road', 'G'],
     ['House decor', 'X'],
-    ['Sound', 'M'],
+    ['Island map', 'M'],
+    ['Sound', 'O'],
     ['Fullscreen', 'F'],
     ['Dashcam only', 'U'],
     ['Pause / resume', 'Esc'],
@@ -61,6 +63,7 @@ const controls = [
 const controller = [
   [
     ['Accelerate', 'RT'],
+    ['Nitro (hold)', 'View RT'],
     ['Brake / reverse', 'LT'],
     ['Steer', 'LS'],
     ['Handbrake / drift', 'A'],
@@ -158,7 +161,7 @@ export class Interface {
     <nav id="tools" aria-label="Dashcam controls">
       <button data-action="Escape" class="controlKey" title="Controls and settings (Esc)">${icon('keyboard')}<span>Controls</span></button>
       ${command('KeyJ', 'Police lights (J)', 'lightbar', 'policeToggle')}
-      ${command('KeyM', 'Mute (M)', 'sound')}
+      ${command('KeyM', 'Mute (O)', 'sound')}
       ${command('KeyP', 'Pause (P)', 'pause')}
       ${command('KeyF', 'Fullscreen (F)', 'expand')}
       <div id="patrol" hidden>
@@ -179,7 +182,7 @@ export class Interface {
           <button id="tilt" hidden>${icon('wheel')}<span></span></button>
           ${command('KeyA', 'Steer left', 'arrowL')}${command('KeyD', 'Steer right', 'arrowR')}
         </div>
-        <div>${command('Space', 'Handbrake', 'brake', 'hand')}${command('KeyS', 'Brake / reverse', 'brake')}${command('KeyW', 'Accelerate', 'gas')}</div>
+        <div>${command('ShiftLeft', 'Nitro (hold)', 'nitro', 'nitro')}${command('Space', 'Handbrake', 'brake', 'hand')}${command('KeyS', 'Brake / reverse', 'brake')}${command('KeyW', 'Accelerate', 'gas')}</div>
       </div>
     </div>
     <footer id="stamp"><time id="date"></time><span id="speed">0km/h</span><span id="gps"></span></footer>
@@ -197,6 +200,11 @@ export class Interface {
         <div id="bindings-page" class="guide">${list(controls)}</div>
         <div id="gamepad-page" class="guide" hidden>${list(controller)}</div>
         <div id="roads-page" hidden>
+          <button class="tour" data-road="island">
+            ${icon('roads')}
+            <span>Meridian Island<small>Free roam · Open the map with M or tap the minimap.</small></span>
+            <span class="chosen">${icon('check')}</span>
+          </button>
           <button class="tour" data-road="trip">
             ${icon('roads')}
             <span>Road trip<small>Drive through all three landscapes in a continuous loop.</small></span>
@@ -228,7 +236,7 @@ export class Interface {
           </section>
           <section>
             <label class="row">Graphics<select id="graphics"><option value="-1">Automatic</option><option value="0">Performance</option><option value="1">Balanced</option><option value="2">High</option></select></label>
-            ${range('cameraLook', 'Dashcam look')}${range('filter', 'VHS grain')}${range('motionBlur', 'Motion blur')}${range('bloom', 'Headlight bloom')}
+            ${range('cameraLook', 'Dashcam look')}${range('filter', 'VHS grain')}${range('motionBlur', '<span>Motion blur <small id="blurValue" aria-hidden="true"></small></span>')}${range('bloom', 'Bloom')}
             ${check('trafficStrobes', 'Emergency strobes')}
             <label class="row">Bobblehead<select id="bobblehead"><option value="2">Ghost</option><option value="3">Deadpool</option><option value="1">Raccoon</option><option value="0">Off</option></select></label>
             ${range('volume', 'Sound level')}${check('touchMode', 'Touch controls')}
@@ -274,11 +282,20 @@ export class Interface {
       set(val)
       bind(k, val, set)
     }
+    const updateBlur = () => {
+      const value = view.motion && view.motionBlur > 0 ? Math.round(100 * view.motionBlur) + '%' : 'Off'
+      el('blurValue').textContent = value
+      input('motionBlur').setAttribute('aria-valuetext', value)
+    }
     setting('shake', true, b => {
       view.motion = b
       input('motionBlur').disabled = !b
+      updateBlur()
     })
-    setting('motionBlur', 45, n => (view.motionBlur = n / 100))
+    setting('motionBlur', 45, n => {
+      view.motionBlur = n / 100
+      updateBlur()
+    })
     input('motionBlur').title = 'High-speed exposure • 0 turns blur off. Requires Camera motion.'
     input('shake').title = 'Camera shake, rolling shutter and high-speed motion blur'
     input('cameraLook').title = 'Lens curvature, windshield tint and muted colors'
@@ -318,6 +335,7 @@ export class Interface {
       view.resize()
     })
     setting('bloom', 64, n => (view.bloomAmount = n / 100))
+    input('bloom').title = 'Control the glow around headlights and bright details on the island map'
     setting('cameraLook', 78, n => (view.cameraLook = n / 100))
     setting('filter', 23, n => (view.filter = n / 100))
     setting('volume', 36, n => {
@@ -373,7 +391,7 @@ export class Interface {
   refresh() {
     const btn = document.querySelector<HTMLButtonElement>('[data-action="KeyM"]')!
     btn.innerHTML = icon(this.sound.silent ? 'mute' : 'sound')
-    btn.ariaLabel = btn.title = this.sound.silent ? 'Enable sound (M)' : 'Mute (M)'
+    btn.ariaLabel = btn.title = this.sound.silent ? 'Enable sound (O)' : 'Mute (O)'
     el<HTMLInputElement>('volume').value = String(this.sound.silent ? 0 : this.sound.level * 100)
     this.lastSound = this.sound.silent
   }
@@ -391,7 +409,9 @@ export class Interface {
     el('route-info').textContent =
       this.s.route === 'trip'
         ? 'Now driving through ' + roadNames[this.s.region] + ' · Select a road to stay in one landscape.'
-        : roadNames[this.s.route] + ' selected · This road continues indefinitely.'
+        : this.s.route === 'island'
+          ? 'Explore side streets, dirt tracks and beaches. Set a waypoint or teleport on the map.'
+          : roadNames[this.s.route] + ' selected · This road continues indefinitely.'
   }
   private showPeriod() {
     const period = this.s.period
@@ -483,6 +503,7 @@ export class Interface {
       +s.cruise,
       +s.ignition,
       +s.handbrake,
+      +s.boosting,
       +s.drifting,
       +s.police.active,
       s.police.pattern,
@@ -515,15 +536,17 @@ export class Interface {
       ).join('')
       const labels = !s.ignition
         ? 'Engine off' + (this.tapped ? '' : ' · I to start')
-        : s.drifting
-          ? 'Drift'
-          : s.handbrake
-            ? 'Handbrake'
-            : s.gear < 0
-              ? 'Reverse'
-              : s.cruise
-                ? 'Cruise · ' + s.cruiseKmh + ' km/h'
-                : ''
+        : s.boosting
+          ? '<span class="boosting">' + icon('nitro') + 'NITRO</span>'
+          : s.drifting
+            ? 'Drift'
+            : s.handbrake
+              ? 'Handbrake'
+              : s.gear < 0
+                ? 'Reverse'
+                : s.cruise
+                  ? 'Cruise · ' + s.cruiseKmh + ' km/h'
+                  : ''
       el('state').innerHTML =
         '<span class="indicators ' + (s.blinking ? 'on' : '') + '">' + indicators + '</span>' + labels
     }

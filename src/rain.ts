@@ -50,11 +50,11 @@ export class Rain {
     this.sheet.visible = false
     scene.add(this.sheet)
   }
-  update(s: Simulation, quality: number) {
-    this.sheet.visible = s.events.rain > 0.001
+  update(s: Simulation, quality: number, lift = 0) {
+    this.sheet.visible = s.events.rain > 0.001 && lift < 0.34
     if (!this.sheet.visible) return
     const yaw = s.frame.yaw + s.heading - s.slip
     this.velocity.set(Math.sin(yaw) * s.speed, s.frame.grade * s.speed, -Math.cos(yaw) * s.speed, s.yawRate)
-    this.geometry.instanceCount = [4608, 8704, 12288][quality]
+    this.geometry.instanceCount = Math.floor([4608, 8704, 12288][quality] * (1 - lift / 0.34))
   }
 }

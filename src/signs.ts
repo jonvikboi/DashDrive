@@ -19,9 +19,13 @@ export const HUMPS = 3 + panels.length
 
 // Stable locations survive streaming and reversing. Prefer the outer shoulder
 // of the approaching bend so that the beams rake across the face.
+export function signStation(s: number) {
+  const group = Math.round((s - 92) / 448)
+  return 92 + group * 448 + (group ? 2 * Math.floor(hash(group + 241) * 82 - 41) : 0)
+}
 export function roadsideSign(s: number, route: Route = 'trip') {
   const group = Math.round((s - 92) / 448)
-  const anchor = 92 + group * 448 + (group ? 2 * Math.floor(hash(group + 241) * 82 - 41) : 0)
+  const anchor = signStation(s)
   const curve = road(anchor - 11, route).curve
   const side = curve < -0.001 ? 1 : -1
   return { s: anchor, side, index: ((group % panels.length) + panels.length) % panels.length }

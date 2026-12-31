@@ -360,6 +360,39 @@ i {
 #tilt:not([hidden], .prompt) ~ button {
   display: none;
 }
+.pads .nitro {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 9px);
+  height: 44px;
+  border-radius: 13px;
+  color: #9beaff;
+  background: #103646b8;
+  border: 1px solid #93e7ff88;
+}
+#touch .nitro.pressed {
+  background: #74e1ff;
+  box-shadow: 0 0 18px #18bdeb9e;
+}
+.boosting {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 750;
+  font-size: 14px;
+  font-style: italic;
+  letter-spacing: 0.1em;
+  color: #d6faff;
+  text-shadow:
+    0 1px 4px #01131f,
+    0 0 11px #1296cd;
+}
+.boosting svg {
+  width: 18px;
+  height: 18px;
+  color: #71e2ff;
+  filter: drop-shadow(0 0 5px #0086bb);
+}
 .pads .hand {
   width: 42px;
   height: 42px;
@@ -755,6 +788,11 @@ input[type='range'] {
   width: 41%;
   touch-action: none;
 }
+#blurValue {
+  margin-left: 4px;
+  font-variant-numeric: tabular-nums;
+  color: #abb8c6;
+}
 .range:has(input:disabled) {
   opacity: 0.48;
 }
@@ -1066,10 +1104,10 @@ input[type='checkbox']:checked::after {
     max-height: calc(94dvh - 254px);
   }
   #settings .row {
-    min-height: clamp(29px, (94dvh - 340px) / 15, 39px);
+    min-height: clamp(26px, (94dvh - 340px) / 17, 39px);
   }
   #settings select {
-    padding: 3px 6px;
+    padding: 2px 6px;
   }
   .periods {
     padding: 12px 0 8px;
@@ -1104,10 +1142,10 @@ input[type='checkbox']:checked::after {
     height: 33px;
   }
   #settings .row {
-    min-height: clamp(25px, (94dvh - 160px) / 8, 41px);
+    min-height: clamp(23px, (94dvh - 160px) / 9, 41px);
   }
   #settings select {
-    padding: 2px 6px;
+    padding: 1px 6px;
   }
   .actions {
     margin-top: 5px;

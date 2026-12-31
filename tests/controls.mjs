@@ -66,14 +66,26 @@ try {
     await tap(15)
     assert.equal(await p.textContent('#notice'), name)
   }
-  for (const name of ['Red Canyon', 'Pacific Coast', 'Pine Forest', 'Road trip']) {
+  for (const name of ['Road trip', 'Red Canyon', 'Pacific Coast', 'Pine Forest', 'Meridian Island']) {
     await press(8, 1)
     await tap(15)
     await press(8, 0)
     assert.equal(await p.textContent('#notice'), name)
     assert.equal(await p.getAttribute('.policeToggle', 'aria-pressed'), 'false')
   }
+  for (const key of ['ShiftLeft', 'ShiftRight']) {
+    await p.keyboard.down(key)
+    await p.waitForSelector('#state .boosting')
+    await p.keyboard.up(key)
+    await p.waitForSelector('#state .boosting', { state: 'detached' })
+    await tap(1)
+  }
   await press(7, 1)
+  await press(8, 1)
+  await p.waitForSelector('#state .boosting')
+  await press(8, 0)
+  await p.waitForSelector('#state .boosting', { state: 'detached' })
+  assert.equal(await p.getAttribute('.policeToggle', 'aria-pressed'), 'false')
   await p.waitForFunction(() => parseInt(document.querySelector('#speed').textContent) > 25)
   await press(7, 0)
   await press(0, 1)
@@ -92,6 +104,15 @@ try {
   mobile.on('pageerror', e => errors.push(e.message))
   await mobile.goto(pathToFileURL(resolve('portable/DashDrive.html')).href)
   await mobile.locator('#loading.done').waitFor({ state: 'attached' })
+  const boostButton = await mobile.locator('#touch .nitro').boundingBox()
+  const touch = await mobile.context().newCDPSession(mobile)
+  await touch.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ x: boostButton.x + boostButton.width / 2, y: boostButton.y + boostButton.height / 2 }],
+  })
+  await mobile.waitForSelector('#state .boosting')
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await mobile.waitForSelector('#state .boosting', { state: 'detached' })
   await mobile.tap('.accessories [data-action="KeyV"]')
   await mobile.tap('.policeToggle')
   await mobile.tap('#patrol [data-action="KeyK"]')
@@ -110,7 +131,9 @@ try {
     await mobile.waitForTimeout(370)
     const clip = await mobile.evaluate(() => {
       const els = [
-        ...document.querySelectorAll('#tools button, #touch button, #stamp > *, #state, .recording'),
+        ...document.querySelectorAll(
+          '#tools button, #touch button, #stamp > *, #state, .recording, #mini-map',
+        ),
       ].filter(e => e.getClientRects().length)
       const boxes = els.map(el => el.getBoundingClientRect())
       const bad = []

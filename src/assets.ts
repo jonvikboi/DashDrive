@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { deadpoolFigure } from './deadpool'
 import { readFleet } from './vehicle'
 import { LOT_LIGHTS } from './houses'
+import { streetSigns } from './street-signs'
 import vert from './shaders/world.vert?raw'
 import { lighting as light } from './atmosphere'
 import asphalt from './shaders/road.frag?raw'
@@ -186,6 +187,7 @@ export function shaders(u: Uniforms, t: Maps): Materials {
       { YARDS: 1 },
     ),
     fixtures: make(fixtures, { tSign: t.sign }),
+    roadside: make(details, { tGravel: t.gravel, tSky: t.sky, tPanel: streetSigns() }, { ROADSIDE: 1 }),
     homes: make(
       holiday + '\n' + details,
       { tGravel: t.gravel, tSky: t.sky, tSprig: t.oak, tPine: t.pine },
@@ -275,7 +277,7 @@ export function shaders(u: Uniforms, t: Maps): Materials {
 // Capture an orthographic view of each tree for the outer forest, using the same models
 // as the near layer. Each species needs just one draw per frame for all distant trees.
 export function canopyAtlas(renderer: T.WebGLRenderer, models: Models, mats: Materials, u: Uniforms) {
-  const target = new T.WebGLRenderTarget(5 * 256, 512, {
+  const target = new T.WebGLRenderTarget(5 * 256, 768, {
     minFilter: T.LinearMipmapLinearFilter,
     generateMipmaps: true,
   })
@@ -293,7 +295,7 @@ export function canopyAtlas(renderer: T.WebGLRenderer, models: Models, mats: Mat
       geo = models[id],
       mat = mats[id]
     const bounds = geo.boundingBox!
-    const w = Math.max(Math.abs(bounds.min.x), bounds.max.x) * 2.04,
+    const w = Math.max(-bounds.min.x, bounds.max.x, -bounds.min.z, bounds.max.z) * 2.06,
       h = bounds.max.y - bounds.min.y
     const cam = new T.OrthographicCamera(-w / 2, w / 2, bounds.max.y, bounds.min.y, 0.1, 100)
     cam.position.z = 30
@@ -316,12 +318,28 @@ export function canopyAtlas(renderer: T.WebGLRenderer, models: Models, mats: Mat
     scene.add(tree)
     renderer.setViewport(256 * i, 0, 256, 512)
     renderer.render(scene, cam)
+    // The same distant-tree card can turn to face a descending camera.
+    // Bake its crown from the original species in the remaining atlas row.
+    cam.top = w / 2
+    cam.bottom = -w / 2
+    cam.position.set(0, 50, 0)
+    cam.up.set(0, 0, -1)
+    cam.lookAt(0, 0, 0)
+    cam.updateProjectionMatrix()
+    renderer.setViewport(256 * i, 512, 256, 256)
+    renderer.render(scene, cam)
     scene.remove(tree)
     m.dispose()
     const plane = new T.PlaneGeometry(w, h)
     plane.translate(0, bounds.min.y + h / 2, 0)
     const uv = plane.attributes.uv
-    for (let j = 0; j < 4; j++) uv.setX(j, (uv.getX(j) * 0.986 + 0.007 + i) / 5)
+    const crown = []
+    for (let j = 0; j < 4; j++) {
+      const v = uv.getY(j)
+      crown.push(plane.attributes.position.getX(j), bounds.min.y + h * 0.69, (0.5 - v) * w)
+      uv.setXY(j, (uv.getX(j) * 0.986 + 0.007 + i) / 5, v * 0.99 + 0.005)
+    }
+    plane.setAttribute('crown', new T.Float32BufferAttribute(crown, 3))
     plane.setAttribute('color', new T.Float32BufferAttribute([1, 1, 1, 1, 1, 1, 0.86, 1, 0, 0.86, 1, 0], 3))
     cards['far' + i] = plane
   }

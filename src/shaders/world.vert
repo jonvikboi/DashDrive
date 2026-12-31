@@ -1,7 +1,11 @@
 varying vec2 vUv;
 varying vec3 vP, vN, vC;
-varying float vShade,vFade;
+varying float vShade,vFade,vCanyon;
 uniform vec3 uViewer;
+#ifdef BACKDROP
+  attribute vec3 crown;
+  uniform float uAltitude;
+#endif
 #ifdef LOT_LIGHTS
   varying vec3 vSection;
 #endif
@@ -31,16 +35,25 @@ void main(){
     }
   #endif
   vShade=1.;
+  vCanyon=0.;
   vFade=-1.;
   #ifdef USE_INSTANCING
-    p=(instanceMatrix*vec4(position,1.)).xyz;
+    #ifdef BACKDROP
+      p=mix(position,crown,smoothstep(4.,31.,uAltitude));
+    #endif
+    p=(instanceMatrix*vec4(p,1.)).xyz;
     n=mat3(instanceMatrix)*normal;
     #ifdef USE_INSTANCING_COLOR
       vShade=instanceColor.x;
+      vCanyon=instanceColor.z;
       float range=instanceColor.y;
-      if(range>.1){
+      // Positive values are distance limits. The overhead camera can
+      // supply a direct coverage fade as small props shrink below a pixel.
+      if(range<0.)vFade=-range;
+      else if(range>.1){
         float d=distance(uViewer.xz,instanceMatrix[3].xz);
         #if defined(CANOPY) || defined(BACKDROP)
+          d=length(vec2(d,uViewer.y));
           vFade=smoothstep(range-4.,range+4.,d);
         #else
           // Give large formations more travel in which to emerge from haze.
@@ -54,5 +67,8 @@ void main(){
   #endif
   vP=(modelMatrix*vec4(p,1.)).xyz;
   vN=normalize(mat3(modelMatrix)*n);
-  gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);
+  // Subtract the camera before projection. Forming an absolute view-
+  // projection matrix loses low depth bits near the edges of the island.
+  vec3 eye=mat3(viewMatrix)*(vP-cameraPosition);
+  gl_Position=projectionMatrix*vec4(eye,1.);
 }
